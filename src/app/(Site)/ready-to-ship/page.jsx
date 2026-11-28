@@ -6,8 +6,9 @@ import { getIranStockProducts } from "base/services/iranStock.service";
 import { getFirstSport } from "@/lib/sportService";
 import { getCachedRate } from "@/lib/Exchangerate";
 
-// موجودیِ انبار بیرون از این اپ عوض می‌شود؛ همان TTLِ داده (۶۰ث) سقفِ کهنگی است
-export const revalidate = 60;
+// هر درخواست رندر می‌شود (داده خودش ۶۰ث کش دارد): پیش‌رندر در بیلد یعنی بیلد به
+// دیتابیسِ جداگانه‌ی انبار وابسته باشد، و قطعیِ آن کلِ دیپلوی را می‌شکست.
+export const dynamic = "force-dynamic";
 
 const TITLE = "کالاهای در دسترس ارسال فوری";
 
@@ -19,7 +20,11 @@ export const metadata = {
 
 export default async function ReadyToShipPage() {
   const [products, rate, filterableAttributes, firstSport] = await Promise.all([
-    getIranStockProducts(),
+    // خطا کش نمی‌شود؛ «ناموجود» نشان دادنِ همه‌چیز دروغ است، پس پیامِ جدا
+    getIranStockProducts().catch((error) => {
+      console.error("[ready-to-ship] warehouse stock unavailable:", error?.message);
+      return null;
+    }),
     getCachedRate(),
     getFilterableAttributes(),
     getFirstSport(),
@@ -42,12 +47,18 @@ export default async function ReadyToShipPage() {
 
         {/* همه‌ی محصولات یک‌جا می‌آیند (totalResults = طول لیست)، پس لودِ تدریجیِ
             /api/storefront/products — که کلِ کاتالوگ را برمی‌گرداند — هرگز اجرا نمی‌شود. */}
-        <ProductListClient
-          products={products}
-          totalResults={products.length}
-          rate={rate}
-          filterableAttributes={filterableAttributes}
-        />
+        {products ? (
+          <ProductListClient
+            products={products}
+            totalResults={products.length}
+            rate={rate}
+            filterableAttributes={filterableAttributes}
+          />
+        ) : (
+          <div className="text-center py-20 bg-gray-50 rounded-[6px] border border-dashed border-gray-200">
+            <p className="text-gray-500 font-bold">دریافتِ موجودیِ انبار در حال حاضر ممکن نیست؛ لطفاً چند دقیقه‌ی دیگر دوباره سر بزنید.</p>
+          </div>
+        )}
       </div>
     </>
   );

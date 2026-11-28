@@ -14,12 +14,19 @@ global._warehouseConn = warehouseCache;
 
 export async function connectWarehouseDB() {
   if (warehouseCache.conn) return warehouseCache.conn;
+  if (!WAREHOUSE_URI) throw new Error("MONGODB_URI_WAREHOUSE تعریف نشده است");
   if (!warehouseCache.promise) {
     warehouseCache.promise = mongoose
       .createConnection(WAREHOUSE_URI, { bufferCommands: false })
       .asPromise();
   }
-  warehouseCache.conn = await warehouseCache.promise;
+  try {
+    warehouseCache.conn = await warehouseCache.promise;
+  } catch (error) {
+    // promiseِ ردشده نباید کش بماند، وگرنه یک قطعیِ لحظه‌ای تا پایانِ عمرِ پروسه می‌ماند
+    warehouseCache.promise = null;
+    throw error;
+  }
   return warehouseCache.conn;
 }
 
