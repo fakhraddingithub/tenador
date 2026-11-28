@@ -1902,18 +1902,16 @@ the product carries `iranStock`, so no other page changes.
 | `services/iranStock.service.js` | reads both DBs, `getIranStockProducts` (60s cache — the warehouse app invalidates nothing) |
 
 A unit is one `ItemTracking` barcode with `status: IR_WAREHOUSE`, in a warehouse whose `locationType`
-is `IRAN`, and with no `tenadorOrderId`/`relatedOrder`. **From that, every open order
-(`WAITING`/`NEEDS_PURCHASE`/`PROCESSING`) subtracts the units it still has no barcode for** — main
-lines and flow-category selections, through the same `lineTracking` the tracking screen uses. Without
-it a unit already sold would show as ready to ship. A manual-tracking row elsewhere (France, in
-transit…) does not consume Iran stock; a manual `IR_WAREHOUSE` row does (no barcode, may be that unit).
+is `IRAN`. **Only a barcode scanned onto an order (`tenadorOrderId` or `relatedOrder` set) leaves the
+count.** An order line with no barcode scanned yet subtracts nothing — the owner's rule: the scan is
+what ties a unit to an order. (An earlier version also subtracted unscanned open-order lines; it was
+removed on purpose.)
 
 - A `variantRef` to a deleted variant is re-matched through the warehouse's `variantKey` (exact, then
   values-only), unique match only; otherwise the unit shows as its own dashed chip with the warehouse
   text, never guessed into a variant.
-- An order line whose variant no longer exists subtracts from **every** variant of that product, so a
-  count is never higher than reality.
-- Stale unpaid `WAITING` orders keep reserving stock until an admin cancels them — by design.
+- Filter labels: categories are per sport, so two categories with the same title (tennis and padel
+  «راکت») are shown as «راکت (تنیس)» / «راکت (پدل)» by `FilterSidebar`, from `category.sport`.
 
 ```bash
 npm run test:iran-stock

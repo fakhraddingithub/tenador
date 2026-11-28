@@ -42,7 +42,14 @@ export default function FilterSidebar({
 
   const brands = getUniqueItems(initialProducts, "brand");
   const sports = getUniqueItems(initialProducts, "sport");
-  const categories = getUniqueItems(initialProducts, "category");
+  // دسته‌ها per-sport هستند (راکتِ تنیس و راکتِ پدل)؛ عنوانِ تکراری با نامِ ورزشش
+  // متمایز می‌شود، وگرنه دو گزینه‌ی یکسان «راکت» نمایش داده می‌شد.
+  const sportTitle = (id) => sports.find((s) => String(s._id) === String(id))?.title;
+  const categories = getUniqueItems(initialProducts, "category").map((c, _, all) =>
+    all.filter((o) => o.title === c.title).length > 1 && sportTitle(c.sport)
+      ? { ...c, title: `${c.title} (${sportTitle(c.sport)})` }
+      : c,
+  );
   const series = seriesOptions ?? getUniqueItems(initialProducts, "serie");
 
   // دامنه‌ی اسلایدرِ قیمت از روی قیمتِ نمایشیِ (تومان) محصولاتِ همین صفحه

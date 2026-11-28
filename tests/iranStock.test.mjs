@@ -20,28 +20,18 @@ test("free units are counted per variant", () => {
   assert.equal(s.get(PLAIN).total, 1);
 });
 
-test("an open order without a barcode reserves units; scanned and elsewhere-tracked units do not", () => {
-  const units = [unit(P, L2), unit(P, L2), unit(P, L2), unit(PLAIN, null)];
-  const orders = [
-    { _id: "o1", items: [{ product: P, variant: L2, quantity: 3 }] }, // 1 scanned → 2 reserved
-    { _id: "o2", items: [{ product: P, variant: L2, quantity: 2, manualTracking: [{ status: "IN_TRANSIT", quantity: 2 }] }] },
-    { _id: "o3", items: [{ itemType: "used_product", usedProduct: "u", quantity: 1 }, { product: PLAIN, quantity: 5 }] },
-  ];
-  const orderTrackings = [{ tenadorOrderId: "o1", productRef: P, variantRef: L2, orderItemIndex: 0, flowNodeId: null }];
-  const s = computeIranStock({ units, variants, orders, orderTrackings });
+test("only a barcode scanned onto an order leaves stock", () => {
+  const s = computeIranStock({
+    units: [
+      unit(P, L2, { tenadorOrderId: "o1" }),
+      unit(P, L2, { relatedOrder: "o2" }),
+      unit(P, L2, { tenadorOrderId: null, relatedOrder: null }),
+      unit(PLAIN, null, { tenadorOrderId: "o3" }),
+    ],
+    variants,
+  });
   assert.deepEqual(counts(s.get(P)), { [L2]: 1 });
-  assert.equal(s.has(PLAIN), false, "never negative, product dropped");
-});
-
-test("manual IR_WAREHOUSE rows still reserve (no barcode, may be the same unit)", () => {
-  const orders = [{ _id: "o", items: [{ product: P, variant: L2, quantity: 1, manualTracking: [{ status: "IR_WAREHOUSE", quantity: 1 }] }] }];
-  assert.equal(computeIranStock({ units: [unit(P, L2)], variants, orders }).has(P), false);
-});
-
-test("flow selections reserve their own product", () => {
-  const orders = [{ _id: "o", items: [{ product: "other", quantity: 2, flowSelections: [{ nodeType: "category", nodeId: "n", selectedProduct: P, selectedVariant: L3 }] }] }];
-  const s = computeIranStock({ units: [unit(P, L3), unit(P, L3), unit(P, L2)], variants, orders });
-  assert.deepEqual(counts(s.get(P)), { [L2]: 1 });
+  assert.equal(s.has(PLAIN), false, "a product whose every unit is scanned onto orders is not listed");
 });
 
 test("a deleted variantRef is re-matched by the warehouse's variantKey, an ambiguous one is not guessed", () => {
@@ -58,10 +48,4 @@ test("a deleted variantRef is re-matched by the warehouse's variantKey, an ambig
   assert.deepEqual(counts(s.get(P)), { [L3]: 1, [L2]: 1 });
   assert.deepEqual(s.get(P).unresolved, [{ text: "color: blue", count: 1 }, { text: "Size: 9", count: 1 }]);
   assert.equal(s.get(P).total, 4);
-});
-
-test("an order whose variant no longer exists reserves from every variant", () => {
-  const orders = [{ _id: "o", items: [{ product: P, variant: "deleted", quantity: 1 }] }];
-  const s = computeIranStock({ units: [unit(P, L2), unit(P, L2), unit(P, L3)], variants, orders });
-  assert.deepEqual(counts(s.get(P)), { [L2]: 1 });
 });

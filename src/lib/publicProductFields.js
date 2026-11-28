@@ -21,7 +21,8 @@ export const CARD_CATEGORY_FIELDS =
   "name title slug variantAttributes.name variantAttributes.label variantAttributes.multiUnit variantAttributes.units";
 
 // صفحه‌ی لیست و هر جا که قرارداد POPULATES را به کار می‌برد
-export const LISTING_CATEGORY_FIELDS = `name title slug ${PUBLIC_VARIANT_ATTRIBUTES}`;
+// sport: دسته‌ها per-sport هستند و دو «راکت» در فیلتر فقط با ورزششان از هم جدا می‌شوند
+export const LISTING_CATEGORY_FIELDS = `name title slug sport ${PUBLIC_VARIANT_ATTRIBUTES}`;
 
 // همه‌چیز می‌ماند و فقط پرامپت‌ها حذف می‌شوند. روی هر مدل معتبر است، چون مسیرِ ناموجود نادیده گرفته می‌شود.
 export const WITHOUT_AI_PROMPTS =
