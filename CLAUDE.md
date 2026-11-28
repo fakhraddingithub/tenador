@@ -1890,6 +1890,35 @@ those values. Colour is single-select (`?Color=a&Color=b` keeps the first).
 npm run test:attribute-filters
 ```
 
+### «کالاهای در دسترس ارسال فوری» (`/ready-to-ship`)
+
+Products physically in an Iran warehouse right now, with a count per variant on each card. Same
+`ProductListClient` (search + every filter) as `/products`; the card renders the stock block only when
+the product carries `iranStock`, so no other page changes.
+
+| file | role |
+|---|---|
+| `src/lib/iranStock.js` | pure counting: `computeIranStock` |
+| `services/iranStock.service.js` | reads both DBs, `getIranStockProducts` (60s cache — the warehouse app invalidates nothing) |
+
+A unit is one `ItemTracking` barcode with `status: IR_WAREHOUSE`, in a warehouse whose `locationType`
+is `IRAN`, and with no `tenadorOrderId`/`relatedOrder`. **From that, every open order
+(`WAITING`/`NEEDS_PURCHASE`/`PROCESSING`) subtracts the units it still has no barcode for** — main
+lines and flow-category selections, through the same `lineTracking` the tracking screen uses. Without
+it a unit already sold would show as ready to ship. A manual-tracking row elsewhere (France, in
+transit…) does not consume Iran stock; a manual `IR_WAREHOUSE` row does (no barcode, may be that unit).
+
+- A `variantRef` to a deleted variant is re-matched through the warehouse's `variantKey` (exact, then
+  values-only), unique match only; otherwise the unit shows as its own dashed chip with the warehouse
+  text, never guessed into a variant.
+- An order line whose variant no longer exists subtracts from **every** variant of that product, so a
+  count is never higher than reality.
+- Stale unpaid `WAITING` orders keep reserving stock until an admin cancels them — by design.
+
+```bash
+npm run test:iran-stock
+```
+
 ### Slug System
 
 `SlugRegistery` model maps dynamic URL segments (sport/category/brand slugs) to their entity types. `actions/registerSlug.js` is a server action that creates entries on entity creation. This powers ISR revalidation — when a slug is revalidated, the correct entity page is rebuilt.

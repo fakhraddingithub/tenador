@@ -126,6 +126,9 @@ export default function ProductCard({ product, rate, onQuickView, onQuickViewInt
       <div className="p-4 pt-0 flex flex-col items-center text-center relative z-10 pointer-events-none flex-1">
         <ProductCardTitle name={name} slug={slug} farsi={farsi} english={english} />
 
+        {/* فقط صفحه‌ی «ارسال فوری» این داده را دارد (services/iranStock.service.js) */}
+        {product.iranStock && <IranStock stock={product.iranStock} />}
+
         {/* قیمت */}
         <div className="mt-auto flex flex-col items-center">
           {hasDiscount ? (
@@ -155,6 +158,49 @@ export default function ProductCard({ product, rate, onQuickView, onQuickViewInt
           />
         </div>
       </div>
+    </div>
+  );
+}
+
+const fa = (n) => Number(n).toLocaleString("fa-IR");
+
+// مقدارِ چندواحدی با واحدِ اولش (EU 42)، وگرنه خودِ مقدار
+const entryText = (e) => {
+  const [unit, value] = Object.entries(e.units || {}).find(([, v]) => v) || [];
+  return unit ? `${unit} ${value}` : e.value;
+};
+
+function IranStock({ stock }) {
+  const labels = stock.variants[0]?.entries.map((e) => e.label).join("، ");
+  return (
+    <div className="w-full mb-3" dir="rtl">
+      <div className="mx-auto mb-2 inline-flex items-center gap-1.5 rounded-full bg-[#008368]/10 px-2.5 py-1 text-[11px] font-bold text-[#008368]">
+        <span className="h-1.5 w-1.5 rounded-full bg-[#008368]" aria-hidden="true" />
+        {/* «·» کنارِ رقم فارسی با صفر (۰) اشتباه خوانده می‌شود */}
+        موجود در انبار ایران: {fa(stock.total)} عدد
+      </div>
+      {(stock.variants.length > 0 || stock.unresolved.length > 0) && (
+        <>
+          {labels && <p className="mb-1 text-[10px] text-gray-400">موجودیِ {labels}</p>}
+          <ul className="flex flex-wrap justify-center gap-1" aria-label="موجودی هر مدل">
+            {stock.variants.map((v) => (
+              <li key={v.variantId} className="inline-flex items-center gap-1 rounded-[4px] border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-[11px] text-gray-700">
+                <bdi dir="auto" className="font-semibold">{v.entries.map(entryText).join("، ")}</bdi>
+                <span className="text-gray-300" aria-hidden="true">|</span>
+                <span className="font-bold text-[#008368]">{fa(v.count)}</span>
+              </li>
+            ))}
+            {/* واحدی که مشخصاتِ کاملش در انبار ثبت نشده — با همان متنِ برچسبِ انبار */}
+            {stock.unresolved.map((u) => (
+              <li key={u.text} title="مشخصاتِ کاملِ این واحد در انبار ثبت نشده است" className="inline-flex items-center gap-1 rounded-[4px] border border-dashed border-gray-300 px-1.5 py-0.5 text-[11px] text-gray-500">
+                <bdi dir="auto">{u.text}</bdi>
+                <span className="text-gray-300" aria-hidden="true">|</span>
+                <span className="font-bold">{fa(u.count)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }

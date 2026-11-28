@@ -19,6 +19,7 @@ const RESERVED_ARTICLE_ROOTS = new Set([
   "p-user",
   "payment",
   "products",
+  "ready-to-ship",
   "returns",
   "rss.xml",
   "second-hand",

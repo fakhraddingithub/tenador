@@ -167,6 +167,7 @@ export default async function sitemap() {
     entry("/content", undefined, "daily", 0.8),
     entry("/collection", latestDate(events), "daily", 0.7),
     entry("/second-hand", latestDate(usedProducts), "daily", 0.8),
+    entry("/ready-to-ship", undefined, "daily", 0.8),
     entry("/match", undefined, "monthly", 0.7),
     entry("/compare", undefined, "monthly", 0.7),
   ];
