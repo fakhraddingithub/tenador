@@ -8,6 +8,15 @@ import PriceRangeFilter, {
 } from "@/components/features/filters/PriceRangeFilter";
 import { countActiveAttrFilters } from "@/lib/attributeFilters";
 
+/**
+ * آیا دسته به یکی از ورزش‌های انتخاب‌شده تعلق دارد؟ بدونِ انتخابِ ورزش همه می‌مانند؛
+ * دسته‌ای که ورزشش معلوم نیست (داده‌ی کش‌شده‌ی قدیمی) هم حذف نمی‌شود.
+ */
+export function categoryInSports(category, sportIds = []) {
+  if (!sportIds?.length || !category?.sport) return true;
+  return sportIds.includes(String(category.sport._id || category.sport));
+}
+
 export default function FilterSidebar({
   initialProducts,
   filters,
@@ -42,10 +51,12 @@ export default function FilterSidebar({
 
   const brands = getUniqueItems(initialProducts, "brand");
   const sports = getUniqueItems(initialProducts, "sport");
-  // دسته‌ها per-sport هستند (راکتِ تنیس و راکتِ پدل)؛ عنوانِ تکراری با نامِ ورزشش
-  // متمایز می‌شود، وگرنه دو گزینه‌ی یکسان «راکت» نمایش داده می‌شد.
+  // دسته‌ها per-sport هستند (راکتِ تنیس و راکتِ پدل). با انتخابِ ورزش فقط دسته‌های
+  // همان ورزش می‌مانند؛ عنوانِ تکراریِ باقی‌مانده با نامِ ورزشش متمایز می‌شود.
   const sportTitle = (id) => sports.find((s) => String(s._id) === String(id))?.title;
-  const categories = getUniqueItems(initialProducts, "category").map((c, _, all) =>
+  const categories = getUniqueItems(initialProducts, "category")
+    .filter((c) => categoryInSports(c, filters.sports))
+    .map((c, _, all) =>
     all.filter((o) => o.title === c.title).length > 1 && sportTitle(c.sport)
       ? { ...c, title: `${c.title} (${sportTitle(c.sport)})` }
       : c,

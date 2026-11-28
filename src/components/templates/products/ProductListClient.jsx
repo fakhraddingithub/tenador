@@ -3,7 +3,7 @@
 import { matchesSearch } from "@/lib/search";
 import { useState, useMemo, useEffect, useRef } from "react";
 import ProductList from "./ProductList";
-import FilterSidebar from "./FilterSidebar"; // این کامپوننت را در ادامه می‌سازیم
+import FilterSidebar, { categoryInSports } from "./FilterSidebar";
 import SearchBar from "./SearchBar";
 import useFilterScrollAnchor from "@/hooks/useFilterScrollAnchor";
 import useDeferredProducts from "@/hooks/useDeferredProducts";
@@ -15,7 +15,22 @@ import {
   productMatchesAttrFilters,
 } from "@/lib/attributeFilters";
 
-export default function ProductListClient({ products: initialProducts, totalResults, rate, initialOffset = 0, filterableAttributes = [] }) {
+// فیلترهای چندانتخابی → نامِ پارامترِ URL (هر مقدار یک پارامترِ تکراری: ?brand=a&brand=b)
+const LIST_PARAMS = { sports: "sport", categories: "category", brands: "brand", series: "serie" };
+const FILTER_PARAMS = ["q", "minPrice", "maxPrice", ...Object.values(LIST_PARAMS)];
+
+function readFiltersFromParams(sp) {
+  const price = (key) => Math.max(0, Math.floor(Number(sp.get(key)) || 0));
+  return {
+    ...Object.fromEntries(Object.entries(LIST_PARAMS).map(([key, param]) => [key, sp.getAll(param).filter(Boolean)])),
+    minPrice: price("minPrice"),
+    maxPrice: price("maxPrice"),
+  };
+}
+
+// syncUrl: جستجو و همه‌ی فیلترها در query نوشته و از آن خوانده می‌شوند تا صفحه با
+// فیلترهایش قابلِ اشتراک باشد. فیلترهای ویژگی از قبل همیشه در URL بودند.
+export default function ProductListClient({ products: initialProducts, totalResults, rate, initialOffset = 0, filterableAttributes = [], syncUrl = false }) {
   const { products, isLoadingMore, loadedOffset } = useDeferredProducts(
     initialProducts,
     totalResults,
@@ -31,6 +46,48 @@ export default function ProductListClient({ products: initialProducts, totalResu
     minPrice: 0,
     maxPrice: 0, // 0 = بدون سقف
   });
+
+  // دسته‌ای که به ورزش‌های انتخاب‌شده تعلق ندارد کنار گذاشته می‌شود (مثلاً «راکتِ پدل»
+  // بعد از انتخابِ تنیس)، چه از کلیک بیاید چه از یک لینکِ دست‌کاری‌شده.
+  const categoriesById = new Map(products.map((p) => [String(p.category?._id || p.category), p.category]));
+  const pruneCategories = (next) => ({
+    ...next,
+    categories: (next.categories || []).filter((id) => categoryInSports(categoriesById.get(id), next.sports)),
+  });
+
+  const writeUrl = (nextFilters, nextTerm) => {
+    if (!syncUrl || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    for (const key of [...FILTER_PARAMS, "page"]) params.delete(key); // فیلترِ تازه = صفحه‌ی اول
+    if (nextTerm.trim()) params.set("q", nextTerm);
+    for (const [key, param] of Object.entries(LIST_PARAMS)) {
+      for (const value of nextFilters[key] || []) params.append(param, value);
+    }
+    if (nextFilters.minPrice > 0) params.set("minPrice", String(nextFilters.minPrice));
+    if (nextFilters.maxPrice > 0) params.set("maxPrice", String(nextFilters.maxPrice));
+    const qs = params.toString();
+    window.history.replaceState(null, "", qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
+  };
+
+  const updateFilters = (next) => {
+    const pruned = pruneCategories(next);
+    setFilters(pruned);
+    writeUrl(pruned, searchTerm);
+  };
+  const updateSearch = (term) => {
+    setSearchTerm(term);
+    writeUrl(filters, term);
+  };
+
+  // خواندنِ فیلترها از لینکِ اشتراکی؛ بعد از mount، چون سرور به window دسترسی ندارد
+  useEffect(() => {
+    if (!syncUrl) return;
+    const sp = new URLSearchParams(window.location.search);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSearchTerm(sp.get("q") || "");
+    setFilters(pruneCategories(readFiltersFromParams(sp)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [syncUrl]);
 
   // ─────────────────────────────────────────────
   // فیلتر بر اساس ویژگی‌های «قابل فیلتر» (در هر دسته‌بندی) — دکمه‌های انتخابی.
@@ -135,7 +192,7 @@ export default function ProductListClient({ products: initialProducts, totalResu
         <FilterSidebar
           initialProducts={products}
           filters={filters}
-          setFilters={setFilters}
+          setFilters={updateFilters}
           attributeMeta={attrMeta}
           attrFilters={attrFilters}
           setAttrFilters={applyAttrFilters}
@@ -146,7 +203,7 @@ export default function ProductListClient({ products: initialProducts, totalResu
       <main className="w-full lg:w-3/4">
         <div className="mb-8 flex flex-col md:flex-row justify-between items-center gap-4 bg-white p-4 rounded-[6px] border border-gray-100 shadow-sm">
           <div className="w-full md:w-1/2">
-            <SearchBar value={searchTerm} onChange={setSearchTerm} />
+            <SearchBar value={searchTerm} onChange={updateSearch} />
           </div>
           <div className="text-sm font-bold text-gray-500">
              نمایش <span className="text-[#aa4725]">{filteredProducts.length}</span> محصول
