@@ -49,6 +49,7 @@ import {
   notifyCoachStudentOrder,
 } from "base/services/notificationService";
 import { autoAssignUsedProductTracking } from "@/lib/usedTrackingAuto";
+import { usedProductsReservationError } from "@/lib/trackingReservation";
 import { sendOrderConfirmationEmail } from "@/lib/emailService";
 import { getMonthlyInstallmentRate } from "@/lib/installmentRateService";
 import { buildInstallmentTerms } from "@/lib/installmentFinance";
@@ -118,6 +119,9 @@ async function reserveUsedProducts(order) {
   const usedItems = order.items.filter(
     (i) => i.itemType === "used_product" && i.usedProduct,
   );
+  // کالای دست دومی که در انبار رزرو شده به هیچ سفارشی اختصاص نمی‌یابد
+  const reservedMsg = await usedProductsReservationError(usedItems.map((i) => i.usedProduct));
+  if (reservedMsg) throw Object.assign(new Error(reservedMsg), { status: 409, code: "WALLET_CHECKOUT_ERROR" });
   for (const item of usedItems) {
     const reserved = await UsedProduct.updateOne({ _id: item.usedProduct, status: "available" }, {
       $set: { status: "reserved", order: order._id },

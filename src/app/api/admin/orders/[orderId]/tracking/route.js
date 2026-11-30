@@ -29,6 +29,7 @@ import requireAdminPermission from "@/lib/requireAdminPermission";
 import { acquireTrackingMutation } from "base/services/orderTrackingMutation";
 import { manualTrackingCount, trackingQuantities, matchMainTracking, lineTracking, validateManualTracking } from "@/lib/manualTracking";
 import { revalidateContent } from "@/lib/revalidate";
+import { claimTracking, reservationError } from "@/lib/trackingReservation";
 
 /**
  * تنظیم وضعیت تأمین یک خطِ سفارش (محصول اصلی یا یک انتخابِ فرایند) روی خود سند سفارش
@@ -399,7 +400,7 @@ export async function POST(req, { params }) {
         { barcode: barcode.trim() },
         { trackingId: barcode.trim() },
       ],
-    });
+    }).lean();
 
     if (!trackingItem) {
       return NextResponse.json(
@@ -427,6 +428,12 @@ export async function POST(req, { params }) {
         },
         { status: 409 }
       );
+    }
+
+    // کدِ رزروشده در انبار به هیچ سفارشی اختصاص نمی‌یابد (چکِ نهایی در updateOne شرطی پایین است)
+    const reservedMsg = await reservationError(warehouseConn, trackingItem);
+    if (reservedMsg) {
+      return NextResponse.json({ message: reservedMsg, reserved: true }, { status: 409 });
     }
 
     // ─── تعیین هدف: محصول اصلی یا یک انتخابِ فرایند (نود category) ───
@@ -522,32 +529,37 @@ export async function POST(req, { params }) {
       );
     }
 
-    // اختصاص دادن بارکد به سفارش — با ربط دقیق به خط سفارش
-    trackingItem.tenadorOrderId = orderId.toString();
-    trackingItem.relatedOrder = order._id;
-    trackingItem.orderItemIndex = orderItemIndex;
-    trackingItem.flowNodeId = flowNodeId;
-    if (procurementStatus) {
-      trackingItem.procurementStatus = procurementStatus;
-    }
-
-    // اضافه کردن به تاریخچه
-    trackingItem.history.push({
-      status: trackingItem.status,
-      locationName: "سفارش پنل ادمین تنادور",
-      note: `اختصاص به سفارش ${order.trackingCode} | ${label} | ${
-        procurementStatus === "TO_PURCHASE"
-          ? "باید خریداری شود"
-          : procurementStatus === "PURCHASED"
-          ? "خریداری شد"
-          : "موجود در انبار"
-      }`,
-      addedByName: "ادمین تنادور",
-      addedById: admin.userId,
-    });
-
+    // اختصاص دادن بارکد به سفارش — با ربط دقیق به خط سفارش.
+    // چک (آزاد از رزرو + بدون سفارش) و نوشتن در یک updateOne شرطی؛ اگر نخورد هیچ چیز نوشته نمی‌شود.
     await release.assertOwned();
-    await trackingItem.save();
+    const claimError = await claimTracking(warehouseConn, ItemTracking, trackingItem._id, {
+      $set: {
+        tenadorOrderId: orderId.toString(),
+        relatedOrder: order._id,
+        orderItemIndex,
+        flowNodeId,
+        ...(procurementStatus ? { procurementStatus } : {}),
+      },
+      $push: {
+        history: {
+          status: trackingItem.status,
+          locationName: "سفارش پنل ادمین تنادور",
+          note: `اختصاص به سفارش ${order.trackingCode} | ${label} | ${
+            procurementStatus === "TO_PURCHASE"
+              ? "باید خریداری شود"
+              : procurementStatus === "PURCHASED"
+              ? "خریداری شد"
+              : "موجود در انبار"
+          }`,
+          addedByName: "ادمین تنادور",
+          addedById: admin.userId,
+          createdAt: new Date(),
+        },
+      },
+    });
+    if (claimError) {
+      return NextResponse.json({ message: claimError, alreadyAssigned: true }, { status: 409 });
+    }
 
     // ─── بروزرسانی وضعیت تأمینِ خطِ سفارش روی خود سند سفارش ───
     // اگر این خط قبلاً «باید خریداری شود» بوده، حالا «خریداری شد» می‌شود؛ در غیر این صورت
@@ -588,7 +600,7 @@ export async function POST(req, { params }) {
           trackingId: trackingItem.trackingId,
           barcode: trackingItem.barcode,
           status: trackingItem.status,
-          procurementStatus: trackingItem.procurementStatus,
+          procurementStatus: procurementStatus || trackingItem.procurementStatus || null,
         },
         scannedCount: alreadyScanned + 1,
         remainingCount: requiredCount - alreadyScanned - manualCount - 1,

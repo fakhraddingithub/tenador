@@ -9,6 +9,7 @@ import UsedProduct from "base/models/UsedProduct";
 import WalletTransaction from "base/models/WalletTransaction";
 import WalletCheckout from "base/models/WalletCheckout";
 import { runWithOptionalTransaction } from "base/utils/mongoTransactions";
+import { usedProductsReservationError } from "@/lib/trackingReservation";
 
 export function walletError(message, status = 409) {
   return Object.assign(new Error(message), { status, code: "WALLET_CHECKOUT_ERROR" });
@@ -63,7 +64,11 @@ export async function createWalletOrder({ identity, draft, amount, bankImages = 
     } else if (!await User.exists({ _id: draft.user, isBanned: { $ne: true } }).session(session)) { throw walletError("حساب کاربری غیرفعال است", 403); }
     await order.save({ session });
     await consumeCoachCoupon(order, session);
-    for (const id of new Set(order.items.filter((i) => i.itemType === "used_product").map((i) => String(i.usedProduct)))) {
+    const usedIds = new Set(order.items.filter((i) => i.itemType === "used_product").map((i) => String(i.usedProduct)));
+    // کالای دست دومی که در انبار رزرو شده به هیچ سفارشی اختصاص نمی‌یابد (تراکنش برمی‌گردد)
+    const reservedMsg = await usedProductsReservationError([...usedIds]);
+    if (reservedMsg) throw walletError(reservedMsg);
+    for (const id of usedIds) {
       const reserved = await UsedProduct.updateOne({ _id: id, status: "available" },
         { $set: { status: amount === draft.totalPrice ? "sold" : "reserved", order: order._id } }, { session });
       if (reserved.modifiedCount !== 1) throw walletError("یکی از محصولات دست دوم دیگر موجود نیست");

@@ -1054,6 +1054,17 @@ function ScanModal({ target, orderId, mode = "choose", onSuccess, onClose }) {
         return;
       }
 
+      // کدِ رزروشده در انبار قابل انتخاب نیست (سرور هم رد می‌کند)
+      if (lookupData.item.reserved) {
+        const name = lookupData.item.reservationSetName;
+        setScanResult({
+          success: false,
+          message: `${name ? `رزرو: ${name}` : "رزرو شده"} — این کد رهگیری قابل اختصاص به سفارش نیست`,
+        });
+        setScanning(false);
+        return;
+      }
+
       // بررسی محصول
       if (lookupData.item.productRef?.toString() !== target.expectedProductId?.toString()) {
         setScanResult({

@@ -27,6 +27,7 @@ import Order from "base/models/Order";
 import Payment from "base/models/Payment";
 import Installment from "base/models/Installment";
 import UsedProduct from "base/models/UsedProduct";
+import { usedProductsReservationError } from "@/lib/trackingReservation";
 import User from "base/models/User";
 import { sendOrderConfirmationEmail } from "@/lib/emailService";
 import { getMonthlyInstallmentRate } from "@/lib/installmentRateService";
@@ -98,6 +99,15 @@ export async function POST(req) {
         { message: "این سفارش قبلاً پرداخت شده است" },
         { status: 400 },
       );
+    }
+
+    // reserveUsedProducts پایین، usedproducts.order را برای کالایی که هنوز مالِ این
+    // سفارش نیست مقدار می‌دهد؛ اگر آن کالا در انبار رزرو شده، قبل از ساخت پرداخت رد می‌شود
+    const usedIds = order.items.filter((i) => i.itemType === "used_product" && i.usedProduct).map((i) => i.usedProduct);
+    if (usedIds.length) {
+      const toAssign = await UsedProduct.find({ _id: { $in: usedIds }, order: { $ne: order._id } }).distinct("_id");
+      const reservedMsg = await usedProductsReservationError(toAssign);
+      if (reservedMsg) return NextResponse.json({ message: reservedMsg }, { status: 409 });
     }
 
     // ════════════════════════════════════════

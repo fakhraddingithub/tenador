@@ -33,6 +33,7 @@ async function checkout(body, { auth = { userId: 'user' }, replay = null, price 
     } },
     'base/services/notificationService': { notifyNewOrder: async () => {}, notifyCoachStudentOrder: async () => {} },
     '@/lib/usedTrackingAuto': { autoAssignUsedProductTracking: async () => {} },
+    '@/lib/trackingReservation': { usedProductsReservationError: async () => null },
     '@/lib/emailService': { sendOrderConfirmationEmail: async () => {} },
     '@/lib/installmentRateService': { getMonthlyInstallmentRate: async () => 10 },
     '@/lib/installmentFinance': { buildInstallmentTerms: (terms) => { calls.push(['terms', terms.principal]); return { ...terms, totalPayable: terms.principal * 1.1 }; } },

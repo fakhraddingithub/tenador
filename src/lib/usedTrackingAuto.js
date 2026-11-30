@@ -14,6 +14,7 @@
 
 import { connectWarehouseDB, getItemTrackingModel } from "@/lib/warehouseDb";
 import UsedProduct from "base/models/UsedProduct";
+import { claimTracking } from "@/lib/trackingReservation";
 
 export async function autoAssignUsedProductTracking(order) {
   if (!order?._id || !Array.isArray(order.items) || order.items.length === 0) {
@@ -29,9 +30,9 @@ export async function autoAssignUsedProductTracking(order) {
   });
   if (usedEntries.length === 0) return;
 
-  let ItemTracking;
+  let ItemTracking, conn;
   try {
-    const conn = await connectWarehouseDB();
+    conn = await connectWarehouseDB();
     ItemTracking = getItemTrackingModel(conn);
   } catch (err) {
     console.warn(
@@ -82,18 +83,29 @@ export async function autoAssignUsedProductTracking(order) {
         continue;
       }
 
-      tracking.tenadorOrderId = order._id.toString();
-      tracking.relatedOrder = order._id;
-      tracking.procurementStatus = "IN_STOCK";
-      tracking.orderItemIndex = index;
-      tracking.flowNodeId = null;
-      tracking.history.push({
-        status: tracking.status,
-        locationName: "سیستم تنادور",
-        note: `اختصاص خودکار محصول دست دوم به سفارش ${order.trackingCode}`,
-        addedByName: "سیستم",
-      });
-      await tracking.save();
+      // اختصاصِ اتمیک: کدِ رزروشده یا متعلق به سفارش دیگر دست نمی‌خورد
+      const claimError = await claimTracking(conn, ItemTracking, tracking._id, {
+        $set: {
+          tenadorOrderId: order._id.toString(),
+          relatedOrder: order._id,
+          procurementStatus: "IN_STOCK",
+          orderItemIndex: index,
+          flowNodeId: null,
+        },
+        $push: {
+          history: {
+            status: tracking.status,
+            locationName: "سیستم تنادور",
+            note: `اختصاص خودکار محصول دست دوم به سفارش ${order.trackingCode}`,
+            addedByName: "سیستم",
+            createdAt: new Date(),
+          },
+        },
+      }, { sameOrderId: order._id });
+      if (claimError) {
+        console.warn(`[autoAssignUsedTracking] ${tracking.trackingId}: ${claimError}`);
+        continue;
+      }
 
       await UsedProduct.findByIdAndUpdate(usedProductId, {
         warehouseTrackingId: tracking._id.toString(),

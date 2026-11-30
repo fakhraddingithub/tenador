@@ -12,6 +12,7 @@ import Product from "base/models/Product";
 import Variant from "base/models/Variant";
 import { connectWarehouseDB, getItemTrackingModel, getWarehouseModel } from "@/lib/warehouseDb";
 import { computeIranStock } from "@/lib/iranStock";
+import { NOT_RESERVED } from "@/lib/trackingReservation";
 import { buildVariantSnapshot } from "@/lib/variantImages";
 import { LISTING_FIELDS, POPULATES } from "base/services/productListing.service";
 import { attachListingPrices } from "base/services/priceEngine";
@@ -25,10 +26,11 @@ export async function loadIranStock() {
 
   // بارکدهای اسکن‌شده روی سفارش را computeIranStock کنار می‌گذارد (قاعده آن‌جا تست می‌شود).
   // strict: false تا variantKey/variantText (که اسکیمای این اپ تعریف نکرده) خوانده شوند
+  // واحدِ رزروشده در انبار قابل فروش نیست، پس موجودیِ آماده‌ی ارسال هم شمرده نمی‌شود
   const units = await ItemTracking.find(
-    { status: "IR_WAREHOUSE", currentWarehouse: { $in: iranWarehouses } },
+    { status: "IR_WAREHOUSE", currentWarehouse: { $in: iranWarehouses }, ...NOT_RESERVED },
     "productRef variantRef variantKey variantText tenadorOrderId relatedOrder",
-    { strict: false },
+    { strict: false, strictQuery: false },
   ).lean();
 
   const productIds = [...new Set(units.map((u) => String(u.productRef)))];

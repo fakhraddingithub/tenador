@@ -59,6 +59,7 @@ before(async () => {
   deps["base/services/orderTrackingMutation"] = mutation;
   sync = await load("../src/lib/orderFulfillmentSync.js", deps);
   deps["@/lib/orderFulfillmentSync"] = sync;
+  deps["@/lib/trackingReservation"] = await load("../src/lib/trackingReservation.js", deps);
   route = await load("../src/app/api/admin/orders/[orderId]/tracking/route.js", deps);
   itemsRoute = await load("../src/app/api/admin/orders/[orderId]/items/route.js", {
     ...deps,
@@ -384,4 +385,26 @@ for (const status of [401, 403]) test(`permission denial (${status}) happens bef
   assert.equal(await route.POST(req, {}), denied);
   assert.equal(await route.DELETE(req, {}), denied);
   assert.equal(await route.GET(req, {}), denied);
+});
+
+test("scan route: a reserved barcode is refused with its set name and nothing is written; a free one still assigns", async () => {
+  const order = await seed(2);
+  const setId = oid();
+  await conn.collection("reservationsets").insertOne({ _id: setId, name: "نمایشگاه" });
+  const reserved = await track(order, { assigned: false });
+  await Tracking.collection.updateOne({ _id: reserved._id }, { $set: { reservationSet: setId } });
+  const before = await Tracking.collection.findOne({ _id: reserved._id });
+  const refused = await route.POST(request({ barcode: reserved.barcode, orderItemIndex: 0 }), params(order));
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.message, "این کد رهگیری در مجموعه‌ی «نمایشگاه» رزرو شده و قابل اختصاص به سفارش نیست");
+  assert.deepEqual(await Tracking.collection.findOne({ _id: reserved._id }), before);
+  assert.equal((await read(order)).items[0].procurementStatus ?? null, null);
+  const free = await track(order, { assigned: false });
+  const ok = await route.POST(request({ barcode: free.barcode, orderItemIndex: 0 }), params(order));
+  assert.equal(ok.status, 200);
+  const saved = await Tracking.collection.findOne({ _id: free._id });
+  assert.equal(saved.tenadorOrderId, String(order._id));
+  assert.equal(saved.history.at(-1).locationName, "سفارش پنل ادمین تنادور");
+  assert.equal("reservationSet" in saved, false);
+  await conn.collection("reservationsets").deleteMany({});
 });

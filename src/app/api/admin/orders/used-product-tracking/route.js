@@ -22,6 +22,7 @@ import {
 import UsedProduct from "base/models/UsedProduct";
 import Order from "base/models/Order";
 import { syncOrderFulfillmentFromTracking } from "@/lib/orderFulfillmentSync";
+import { claimTracking, reservationError, usedProductsReservationError } from "@/lib/trackingReservation";
 
 import requireAdminPermission from "@/lib/requireAdminPermission";
 
@@ -77,6 +78,12 @@ export async function POST(req) {
     const ItemTracking  = getItemTrackingModel(warehouseConn);
     const Warehouse     = getWarehouseModel(warehouseConn);
 
+    // هر دو action در پایان usedproducts.order را مقدار می‌دهند؛ کالای دست دومی که
+    // رکوردش در useditemtrackings رزرو شده به هیچ سفارشی اختصاص نمی‌یابد
+    const usedReserved = await usedProductsReservationError([usedProductId]);
+    if (usedReserved)
+      return NextResponse.json({ message: usedReserved, reserved: true }, { status: 409 });
+
     // ─── action = "scan": اسکن بارکد موجود ───────────────────────
     if (action === "scan") {
       if (!barcode?.trim())
@@ -84,7 +91,7 @@ export async function POST(req) {
 
       const item = await ItemTracking.findOne({
         $or: [{ barcode: barcode.trim() }, { trackingId: barcode.trim() }],
-      });
+      }).lean();
 
       if (!item)
         return NextResponse.json({ message: "بارکدی با این کد در سیستم یافت نشد", found: false }, { status: 404 });
@@ -95,28 +102,35 @@ export async function POST(req) {
           alreadyAssigned: true,
         }, { status: 409 });
 
-      // اختصاص به سفارش
-      item.tenadorOrderId   = orderId.toString();
-      item.relatedOrder     = order._id;
-      item.procurementStatus = "IN_STOCK";
-      // ربط دقیق به خطِ سفارش تا بخش سفارش‌ها بتواند بارکد را پیدا کند
-      if (usedOrderItemIndex >= 0) item.orderItemIndex = usedOrderItemIndex;
-      item.flowNodeId = null; // خطِ اصلی است نه انتخابِ فرایند
+      const reservedMsg = await reservationError(warehouseConn, item);
+      if (reservedMsg)
+        return NextResponse.json({ message: reservedMsg, reserved: true }, { status: 409 });
 
-      // ربط دادن به usedProduct (از طریق productRef)
-      if (usedProduct.baseProduct?._id) {
-        item.productRef = usedProduct.baseProduct._id;
-      }
-
-      item.history.push({
-        status:       item.status,
-        locationName: "سیستم تنادور",
-        note:         `اختصاص به سفارش ${order.trackingCode} | محصول دست دوم: ${usedProduct.name}`,
-        addedByName:  "ادمین تنادور",
-        addedById:    admin.userId,
-      });
-
-      await item.save();
+      // اختصاص به سفارش — اتمیک؛ اسکنِ دوباره روی همین سفارش مثل قبل مجاز است
+      const claimError = await claimTracking(warehouseConn, ItemTracking, item._id, {
+        $set: {
+          tenadorOrderId:    orderId.toString(),
+          relatedOrder:      order._id,
+          procurementStatus: "IN_STOCK",
+          flowNodeId:        null, // خطِ اصلی است نه انتخابِ فرایند
+          // ربط دقیق به خطِ سفارش تا بخش سفارش‌ها بتواند بارکد را پیدا کند
+          ...(usedOrderItemIndex >= 0 ? { orderItemIndex: usedOrderItemIndex } : {}),
+          // ربط دادن به usedProduct (از طریق productRef)
+          ...(usedProduct.baseProduct?._id ? { productRef: usedProduct.baseProduct._id } : {}),
+        },
+        $push: {
+          history: {
+            status:       item.status,
+            locationName: "سیستم تنادور",
+            note:         `اختصاص به سفارش ${order.trackingCode} | محصول دست دوم: ${usedProduct.name}`,
+            addedByName:  "ادمین تنادور",
+            addedById:    admin.userId,
+            createdAt:    new Date(),
+          },
+        },
+      }, { sameOrderId: orderId });
+      if (claimError)
+        return NextResponse.json({ message: claimError, alreadyAssigned: true }, { status: 409 });
 
       // آپدیت usedProduct با barcode و trackingId
       await UsedProduct.findByIdAndUpdate(usedProductId, {

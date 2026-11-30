@@ -76,6 +76,7 @@ before(async () => {
     "@/lib/installmentFinance": installmentFinance,
     "@/lib/addressForm.mjs": addressForm,
     "@/lib/usedTrackingAuto": { autoAssignUsedProductTracking: async () => {} },
+    "@/lib/trackingReservation": { usedProductsReservationError: async () => null },
     "@/lib/emailService": { sendOrderConfirmationEmail: async (order, email, installment) => {
       sideEffects.push(["email", String(order._id), email, installment?.numberOfChecks ?? null]);
     } },

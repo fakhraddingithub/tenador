@@ -14,6 +14,7 @@ import {
   getWarehouseModel,
 } from "@/lib/warehouseDb";
 import requireAdminPermission from "@/lib/requireAdminPermission";
+import { reservationSetName } from "@/lib/trackingReservation";
 
 export async function GET(req) {
   const { denied } = await requireAdminPermission("orderTracking.view");
@@ -55,6 +56,9 @@ export async function GET(req) {
           variantRef: item.variantRef,
           tenadorOrderId: item.tenadorOrderId,
           currentWarehouse: item.currentWarehouse,
+          // رزرو در سیستم انبار: کد قابل اختصاص به سفارش نیست
+          reserved: item.reservationSet != null,
+          reservationSetName: await reservationSetName(warehouseConn, item.reservationSet),
         },
       },
       { status: 200 }
