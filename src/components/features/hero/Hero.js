@@ -7,6 +7,7 @@ import { Autoplay, Pagination, Navigation } from "swiper/modules";
 import { motion } from "framer-motion";
 import { FiArrowLeft, FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import Link from "next/link";
+import { siteHref } from "@/lib/siteHref";
 
 // Styles
 import "swiper/css";
@@ -82,7 +83,7 @@ export default function Hero({ slides = [] }) {
                       {slide.subtitle}
                     </p>
                     <Link
-                      href={slide.link || "#"}
+                      href={siteHref(slide.link) || "#"}
                       className="group inline-flex items-center justify-center gap-2 
                       w-40 h-11 sm:w-48 sm:h-12 mr-2 
                       bg-transparent border-double border-2 border-white text-white rounded-[6px]
