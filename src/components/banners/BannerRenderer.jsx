@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { siteHref } from "@/lib/siteHref";
 
 /**
  * BannerRenderer
@@ -155,7 +156,7 @@ export default function BannerRenderer({ banner, preview = false }) {
 
   if (!preview && b.link) {
     return (
-      <Link href={b.link} className="block w-full h-full">
+      <Link href={siteHref(b.link)} className="block w-full h-full">
         {content}
       </Link>
     );

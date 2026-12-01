@@ -45,6 +45,8 @@ const ProductHeader = ({ name, shortDescription, logo = null }) => {
         "
       >
         <span className="block">{farsi}</span>
+        {/* فاصله تا متنِ H1 (برای موتورِ جستجو) «ویلسونBlade» نشود؛ span ها block اند و دیده نمی‌شود. */}
+        {english && " "}
         {english && (
           <span 
             className="block mt-1 sm:mt-2 text-lg sm:text-3xl

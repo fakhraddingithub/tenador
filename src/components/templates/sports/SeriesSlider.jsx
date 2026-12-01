@@ -240,7 +240,7 @@ export default function SeriesSlider({ series = [], sportSlug, sportTitle, targe
         <ShowcaseTitle highlight={heading.highlight} title={heading.title || sportTitle} subtitle={heading.subtitle} />
       ) : isLimitedEdition ? (
         <>
-          <span className="text-[#aa4725]">سری های</span>لیمیتد ادیشن
+          <span className="text-[#aa4725]">سری‌های</span>{" "}لیمیتد ادیشن
           <p className="text-gray-500 mt-2 md:mt-4 text-sm md:text-lg font-light max-w-md border-r-2 md:border-r-4 border-[#aa4725]/20 pr-3 md:pr-4 italic">
             کمیاب کالکشن‌های 2026
           </p>

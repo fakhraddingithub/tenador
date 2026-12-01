@@ -129,7 +129,8 @@ test("SeriesSlider: buttons belong to their own slider; the sport page heading i
   assert.doesNotMatch(src, /nextEl: "\.series-next-btn"/);
   // no heading prop → the old two headings, verbatim
   assert.match(src, /<span className="text-\[#aa4725\]">سری‌های <\/span> \{sportTitle\}/);
-  assert.match(src, /<span className="text-\[#aa4725\]">سری های<\/span>لیمیتد ادیشن/);
+  // with a real space: the text search engines read used to be «سری هایلیمیتد ادیشن»
+  assert.match(src, /<span className="text-\[#aa4725\]">سری‌های<\/span>\{" "\}لیمیتد ادیشن/);
   assert.match(src, /breakpointsBase=\{fitContainer \? "container" : "window"\}/);
 });
 

@@ -1,4 +1,4 @@
-import { listingPage, listingCanonical } from "@/lib/seo/listingPagination";
+import { listingPage, listingCanonical, listingTitle } from "@/lib/seo/listingPagination";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getListingFilterOptions } from "base/services/listingFilterCatalog.service";
 import { mergeAttributeMeta, parseAttrFiltersFromParams } from "@/lib/attributeFilters";
@@ -154,6 +154,7 @@ export async function generateMetadata({ params, searchParams }) {
     filters.sport;
   const { title, description } = buildTaxonomyMetadata(filters);
   const pageUrl = `${SITE_URL}/${slugs.join("/")}`;
+  const listPage = isBrandPage(filters) || isParentSeriePage(filters) ? 1 : (await searchParams)?.page;
   const rawImage = activeEntity.headImage || activeEntity.image;
   const imageUrl = rawImage
     ? rawImage.startsWith("http")
@@ -162,10 +163,10 @@ export async function generateMetadata({ params, searchParams }) {
     : null;
 
   return {
-    title,
+    title: listingTitle(title, listPage),
     description,
     metadataBase: new URL(SITE_URL),
-    alternates: { canonical: listingCanonical(pageUrl, isBrandPage(filters) || isParentSeriePage(filters) ? 1 : (await searchParams)?.page) },
+    alternates: { canonical: listingCanonical(pageUrl, listPage) },
     openGraph: {
       title,
       description,

@@ -1,4 +1,4 @@
-import { listingCanonical, listingPage } from "@/lib/seo/listingPagination";
+import { listingCanonical, listingPage, listingTitle } from "@/lib/seo/listingPagination";
 import { notFound } from "next/navigation";
 import connectToDB from "base/configs/db";
 import Event from "base/models/Event";
@@ -42,11 +42,12 @@ export async function generateMetadata({ params, searchParams }) {
   const ogImage = event.social?.ogImage || resolveHeaderImage(event.visualIdentity);
   const canonical = `${SITE_URL}/collection/${event.slug}`;
 
+  const listPage = (await searchParams)?.page;
   return {
-    title,
+    title: listingTitle(title, listPage),
     description,
     keywords: event.seo?.keywords || [],
-    alternates: { canonical: listingCanonical(canonical, (await searchParams)?.page) },
+    alternates: { canonical: listingCanonical(canonical, listPage) },
     robots: { index: true, follow: true },
     openGraph: {
       title: event.social?.ogTitle || title,

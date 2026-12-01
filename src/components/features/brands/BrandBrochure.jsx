@@ -19,7 +19,8 @@ export default function BrandBrochure({ blocks = [], entities, brandName = "", b
       {header ? <ArticleHeaderBlock block={header} /> : null}
       {breadcrumbs}
       <div className="mx-auto w-full max-w-[1440px] px-4 py-4 md:py-8 lg:px-8">
-        <h1 className="sr-only">{brandName}</h1>
+        {/* بلوکِ «هدر» خودش H1 ِ قابلِ مشاهده می‌سازد؛ H1 ِ دوم فقط وقتی که هدر عنوان ندارد. */}
+        {header?.data?.title?.trim() ? null : <h1 className="sr-only">{brandName}</h1>}
         <ArticleBlockRenderer blocks={body} entities={entities} />
       </div>
     </main>

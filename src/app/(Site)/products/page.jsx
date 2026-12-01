@@ -1,4 +1,4 @@
-import { listingPage, listingCanonical } from "@/lib/seo/listingPagination";
+import { listingPage, listingCanonical, listingTitle } from "@/lib/seo/listingPagination";
 import { getProductListingPage } from "base/services/productListing.service";
 import { notFound } from "next/navigation";
 import ProductListClient from "@/components/templates/products/ProductListClient";
@@ -20,7 +20,8 @@ const metadata = {
 };
 
 export async function generateMetadata({ searchParams }) {
-  return { ...metadata, alternates: { canonical: listingCanonical("/products", (await searchParams)?.page) } };
+  const page = (await searchParams)?.page;
+  return { ...metadata, title: listingTitle(metadata.title, page), alternates: { canonical: listingCanonical("/products", page) } };
 }
 
 export default async function ProductsPage({ searchParams }) {
@@ -46,9 +47,10 @@ export default async function ProductsPage({ searchParams }) {
       />
 
       <div className="max-w-7xl mx-auto px-4 py-8">
-        <h1 className="text-xl font-bold mb-6 text-[#1a1a1a]">
+        {/* H1 همان عنوانِ هدر است؛ این تیترِ بخش است. */}
+        <h2 className="text-xl font-bold mb-6 text-[#1a1a1a]">
           لیست محصولات
-        </h1>
+        </h2>
 
         <ProductListClient
           key={page}

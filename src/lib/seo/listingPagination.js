@@ -7,3 +7,8 @@ export function listingCanonical(path, page) {
   const n = listingPage(page);
   return n > 1 ? path + "?page=" + n : path;
 }
+// صفحه‌های ۲ به بعد canonical ِ خودشان را دارند، پس عنوانشان هم نباید با صفحه‌ی ۱ یکی باشد.
+export function listingTitle(title, page) {
+  const n = listingPage(page);
+  return n > 1 ? `${title} - صفحه ${n}` : title;
+}

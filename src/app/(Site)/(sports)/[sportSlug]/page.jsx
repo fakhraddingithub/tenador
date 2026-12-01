@@ -1,4 +1,4 @@
-import { listingPage, listingCanonical } from "@/lib/seo/listingPagination";
+import { listingPage, listingCanonical, listingTitle } from "@/lib/seo/listingPagination";
 import { getPageDataBySlug } from "base/services/product.service";
 import { getSeriesBySport, getSeriesFilterIndex } from "base/services/series.service";
 import { resolvePageContext } from "base/services/query.service";
@@ -39,6 +39,7 @@ export async function generateMetadata({ params, searchParams }) {
   }
   const { title, description } = buildTaxonomyMetadata(ctx.filters);
   const pageUrl = `${SITE_URL}/${sportSlug}`;
+  const listPage = ctx.filters.brand ? 1 : (await searchParams)?.page;
   let activeEntity = ctx.filters.brand || ctx.filters.sport;
 
   // A root brand is already fully resolved above. Avoid loading the generic
@@ -57,10 +58,10 @@ export async function generateMetadata({ params, searchParams }) {
     : null;
 
   return {
-    title,
+    title: listingTitle(title, listPage),
     description,
     metadataBase: new URL(SITE_URL),
-    alternates: { canonical: listingCanonical(pageUrl, ctx.filters.brand ? 1 : (await searchParams)?.page) },
+    alternates: { canonical: listingCanonical(pageUrl, listPage) },
     openGraph: {
       title,
       description,

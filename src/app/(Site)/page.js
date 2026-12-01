@@ -26,8 +26,11 @@ import { getHomeFeaturedArticles } from "base/services/publicArticle.service";
 // بازتولیدِ پرتکرارِ زمان‌محور نیست. TTL از ۶۰ث به ۱ساعت افزایش یافت تا ISR Writes کم شود.
 export const revalidate = 3600;
 
+const HOME_HEADING = "فروشگاه آنلاین تجهیزات تنیس و پدل";
+
+// title.template ِ layout روی page.js ِ همان سطح اعمال نمی‌شود، پس نامِ برند اینجا صریح است.
 export const metadata = {
-  title: "فروشگاه آنلاین تجهیزات تنیس و پدل",
+  title: `${HOME_HEADING} | تنادور`,
   description:
     "خرید آنلاین راکت، کفش، پوشاک و تجهیزات تخصصی تنیس و پدل از برندهای معتبر با ضمانت اصالت و ارسال سریع.",
   alternates: {
@@ -71,7 +74,7 @@ export default async function Home() {
   return (
     <>
       {/* اسلایدرِ هیرو تیتر متنی ندارد؛ این H1 برای موتورهای جستجو و صفحه‌خوان است */}
-      <h1 className="sr-only">{metadata.title}</h1>
+      <h1 className="sr-only">{HOME_HEADING}</h1>
       <Hero slides={JSON.parse(JSON.stringify(slides))} />
       <BannerSection />
       <SportsGrid categories={JSON.parse(JSON.stringify(sports))} />

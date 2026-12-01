@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { siteHref } from "@/lib/siteHref";
 
 /**
  * StripBannerRenderer
@@ -46,7 +47,7 @@ export default function StripBannerRenderer({ banner }) {
 
   if (banner.link) {
     return (
-      <Link href={banner.link} className="block w-full h-full">
+      <Link href={siteHref(banner.link)} className="block w-full h-full">
         {content}
       </Link>
     );

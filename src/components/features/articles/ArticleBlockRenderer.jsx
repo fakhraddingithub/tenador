@@ -21,6 +21,7 @@ import MatchBanner from "@/components/features/matchBanner/MatchBanner";
 import MergedSliderNav from "@/components/features/articles/MergedSliderNav";
 import ImageSliderControls from "@/components/features/articles/ImageSliderControls";
 import { imageBlockItems, imageShadeLayer } from "@/lib/articleImageBlock";
+import { siteHref } from "@/lib/siteHref";
 import { ICON_LOGO_PADDING, ICON_LOGO_RADIUS, iconLogoBox } from "@/lib/entityImages";
 import { FULL_BLEED_BLOCK_TYPES, IMAGE_SLIDER_DELAY, IMAGE_SLIDER_HEIGHT, REVIEW_SLIDER_HEADING, blockChildren, blockHoldsBlocks, flattenArticleBlocks, imageOverlayChildren, imageSliderChildren, isMergedBlock, mergedChildren, sanitizeMergedGrid } from "@/lib/articleBlockTypes";
 
@@ -295,7 +296,7 @@ function IconLogoBlock({ data, visuals, spacing }) {
         <Image src={data.url} alt={alt} fill sizes={`${width}px`} className="object-contain object-center" />
       </div>
       {hasText ? <RichParagraph className="w-full text-[16px] leading-7 text-gray-700 [&_a]:relative [&_a]:z-[1]" style={{ textAlign: visuals.align || "center" }} html={data.html} text={data.text} preLine /> : null}
-      {data.href ? <Link href={data.href} aria-label={alt || data.text || "پیوند"} className="absolute inset-0 rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]" /> : null}
+      {data.href ? <Link href={siteHref(data.href)} aria-label={alt || data.text || "پیوند"} className="absolute inset-0 rounded-[inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]" /> : null}
     </div>
   </div>;
 }
@@ -332,7 +333,7 @@ function ImageTile({ item, height, sizes }) {
   const tile = "relative block overflow-hidden rounded-[var(--radius)]";
   // پیوند در همان زبانه باز می‌شود (بدونِ target) — ناوبریِ عادیِ سایت.
   return item.href
-    ? <Link href={item.href} aria-label={alt} className={`${tile} transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]`}>{media}</Link>
+    ? <Link href={siteHref(item.href)} aria-label={alt} className={`${tile} transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary)]`}>{media}</Link>
     : <div className={tile}>{media}</div>;
 }
 
@@ -546,7 +547,7 @@ export default function ArticleBlockRenderer({ blocks = [], entities, preview = 
       const Icon = BUTTON_ICON[data.icon];
       return <div key={block.id} className={blockSection} style={merge(v.spacing, data.align && { textAlign: data.align })}>
         <Link
-          href={data.href}
+          href={siteHref(data.href)}
           className={`a-btn ${data.fullWidth ? "flex w-full" : "inline-flex"} items-center gap-2 rounded-[var(--radius)] border-2 font-bold transition-colors ${BUTTON_SIZE_CLASS[data.size] || BUTTON_SIZE_CLASS.md} ${BUTTON_VARIANT_CLASS[data.style] || BUTTON_VARIANT_CLASS.primary}`}
           style={merge(
             v.accent && { backgroundColor: v.accent, borderColor: v.accent },
@@ -592,7 +593,7 @@ export default function ArticleBlockRenderer({ blocks = [], entities, preview = 
         highlight={title === undefined ? undefined : title.split(/\s+/)[0]}
         subtitle={data.subtitle}
         ctaLabel={data.cta}
-        ctaHref={data.ctaHref}
+        ctaHref={siteHref(data.ctaHref)}
         isolated
         fitContainer={inMerged}
       />;

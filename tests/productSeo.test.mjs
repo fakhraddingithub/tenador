@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { generateProductMetadata, productMetaText } from '../src/lib/seo/productSeo.js';
 import { generateProductSchema } from '../src/lib/seo/productSchema.js';
 import { generateBreadcrumbSchema } from '../src/lib/seo/breadcrumbSchema.js';
-import { listingPage, listingCanonical } from '../src/lib/seo/listingPagination.js';
+import { listingPage, listingCanonical, listingTitle } from '../src/lib/seo/listingPagination.js';
+import { siteHref } from '../src/lib/siteHref.js';
 import robots from '../src/app/robots.js';
 const product = { name: 'Blade 98', slug: 'blade-98', basePrice: 100000, sku: 'internal-sku', sport: { slug: 'tennis', title: 'تنیس' }, category: { slug: 'racket', title: 'راکت' }, brand: { slug: 'wilson', title: 'ویلسون' }, serie: { slug: 'blade', title: 'بلید' } };
 test('metadata removes markup, preserves Persian and entity text, and falls back when empty', () => {
@@ -30,6 +31,8 @@ test('pagination rejects invalid numbers and canonicalizes each real page', () =
  assert.equal(listingPage('2'), 2);
  assert.equal(listingCanonical('/tennis/racket', '2'), '/tennis/racket?page=2');
  assert.equal(listingCanonical('/tennis/racket', 1), '/tennis/racket');
+ assert.equal(listingTitle('راکت تنیس', '2'), 'راکت تنیس - صفحه 2');
+ assert.equal(listingTitle('راکت تنیس', 'foo'), 'راکت تنیس');
 });
 test('robots permits only page-only query URLs while keeping parameter combinations blocked', () => {
  const rule = robots().rules[0];
@@ -39,4 +42,18 @@ test('robots permits only page-only query URLs while keeping parameter combinati
  assert.equal(allowed('/tennis/racket?page=2&brand=wilson'), false);
  assert.equal(allowed('/tennis/racket?brand=wilson&page=2'), false);
  assert.equal(allowed('/api/private?page=2'), false);
+});
+
+test('own-domain links render relative, so they never point at www or cost a redirect', () => {
+  const cases = {
+    'https://www.tenador.com/tennis/racket': '/tennis/racket',
+    'http://tenador.com/events/pink-racket?x=1': '/events/pink-racket?x=1',
+    'https://www.tenador.com': '/',
+    'https://www.tenador.com#top': '/#top',
+    '/tennis': '/tennis',
+    'https://tenador.com.evil.com/x': 'https://tenador.com.evil.com/x',
+    'https://example.com/a': 'https://example.com/a',
+  };
+  for (const [input, expected] of Object.entries(cases)) assert.equal(siteHref(input), expected, input);
+  assert.equal(siteHref(undefined), undefined);
 });
