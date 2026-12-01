@@ -81,6 +81,13 @@ const nextConfig = {
         destination: "/content/:path*",
         permanent: true,
       },
+      // /article/guide/<slug> نسخه‌ی ثابتِ تکراریِ همان مقاله‌ی CMS بود و حذف شد؛
+      // آدرس قدیمی به خودِ مقاله در /content می‌رود تا محتوای تکراری نماند.
+      {
+        source: "/article/:path*",
+        destination: "/content/:path*",
+        permanent: true,
+      },
       // مسیرهای /brand/... و /sport/... هرگز در اپ وجود نداشته‌اند، اما sitemap
       // قدیمی /brand/[slug] تولید می‌کرد و گوگل الگوی /sport/[slug] را هم از روی
       // آن حدس زده و کرال می‌کند. ریدایرکت دائمی به آدرس کانونیکالِ ریشه

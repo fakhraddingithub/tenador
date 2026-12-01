@@ -2,6 +2,7 @@ const RESERVED_ARTICLE_ROOTS = new Set([
   "about",
   "about-us",
   "api",
+  "article",
   "articles",
   "athletes",
   "auth",
