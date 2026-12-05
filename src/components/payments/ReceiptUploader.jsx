@@ -5,7 +5,7 @@ import { toast } from 'react-toastify';
 const MAX_FILES = 5;
 const MAX_SIZE  = 5 * 1024 * 1024;
 
-const ReceiptUploader = ({ onFileChange }) => {
+const ReceiptUploader = ({ onFileChange, onUploadingChange }) => {
   const [items, setItems] = useState([]);
   const fileInputRef      = useRef(null);
   const canAddMore        = items.length < MAX_FILES;
@@ -13,6 +13,7 @@ const ReceiptUploader = ({ onFileChange }) => {
   // ✅ اینجا onFileChange صدا زده میشه، نه داخل setItems
   useEffect(() => {
     onFileChange(items.filter((i) => i.url).map((i) => i.url));
+    onUploadingChange?.(items.some((i) => i.uploading));
   }, [items]); // eslint-disable-line
 
   const uploadFile = async (file) => {

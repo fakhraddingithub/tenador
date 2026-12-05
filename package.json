@@ -118,7 +118,8 @@
     "test:comment-notification": "node --test --test-timeout=180000 tests/commentNotification.test.mjs",
     "test:comment-photos-replies": "node --experimental-vm-modules --test --test-timeout=180000 tests/commentPhotosReplies.test.mjs",
     "test:site-footer": "node --test tests/siteFooter.test.mjs",
-    "test:tracking-reservation": "node --experimental-vm-modules --test --test-timeout=180000 tests/trackingReservation.test.mjs"
+    "test:tracking-reservation": "node --experimental-vm-modules --test --test-timeout=180000 tests/trackingReservation.test.mjs",
+    "test:admin-order-receipt": "node --experimental-vm-modules --test --test-timeout=180000 tests/adminOrderReceipt.test.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

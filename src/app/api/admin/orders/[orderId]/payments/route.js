@@ -1,0 +1,109 @@
+/**
+ * src/app/api/admin/orders/[orderId]/payments/route.js
+ *
+ * ثبتِ رسید بانکی توسط خودِ ادمین روی یک سفارش.
+ *
+ * دقیقاً همان سندی را می‌سازد که رسیدِ مشتری (POST /api/payments/bank-receipt)
+ * می‌سازد: BANK_RECEIPT، PENDING، مبلغ = مانده‌ی سفارش. تأیید و مبلغِ واقعی و یورو
+ * عمداً این‌جا نیست؛ همان مسیرِ موجودِ /api/admin/payments/[id]/approve انجامش
+ * می‌دهد (صفحه بلافاصله مودالِ تأیید را باز می‌کند)، پس منطقِ پولی دوبار نوشته نشده.
+ *
+ * کلید = payments.approve: هر کسی که می‌تواند رسید را تأیید کند، می‌تواند رسید ثبت کند؛
+ * قدرتِ تازه‌ای نمی‌دهد. اعلانِ «پرداخت جدید» ساخته نمی‌شود، چون ادمین خودش ثبت کرده؛
+ * با تأیید، مسیرِ approve اعلانِ تأیید را می‌سازد.
+ *
+ * POST body: { receiptImageUrls: string[] }  (۱ تا ۵ آدرسِ https روی ImageKit)
+ */
+
+import { NextResponse } from "next/server";
+import mongoose from "mongoose";
+
+import connectToDB from "base/configs/db";
+import "base/models/registerModels";
+import Order from "base/models/Order";
+import Payment from "base/models/Payment";
+
+import requireAdminPermission from "@/lib/requireAdminPermission";
+
+const MAX_IMAGES = 5;
+
+// فقط آدرسِ https روی دامنه‌ی ImageKit همین سایت (همان قاعده‌ی تصاویرِ نظرات)
+function isTrustedImageUrl(value) {
+  if (typeof value !== "string" || value.length > 2048) return false;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:") return false;
+    return [process.env.IMAGEKIT_URL_ENDPOINT, process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT]
+      .filter(Boolean)
+      .some((endpoint) => {
+        try { return url.hostname === new URL(endpoint).hostname; } catch { return false; }
+      });
+  } catch {
+    return false;
+  }
+}
+
+const fail = (message, status) => NextResponse.json({ message }, { status });
+
+export async function POST(req, { params }) {
+  const { actor: admin, denied } = await requireAdminPermission("payments.approve");
+  if (denied) return denied;
+
+  try {
+    await connectToDB();
+
+    const { orderId } = await params;
+    if (!mongoose.Types.ObjectId.isValid(orderId)) return fail("شناسه سفارش نامعتبر است", 400);
+
+    const body = await req.json().catch(() => null);
+    const urls = body?.receiptImageUrls;
+    if (!Array.isArray(urls) || urls.length === 0) return fail("حداقل یک تصویر رسید الزامی است", 400);
+    if (urls.length > MAX_IMAGES) return fail("حداکثر ۵ تصویر رسید مجاز است", 400);
+    if (!urls.every(isTrustedImageUrl)) return fail("آدرس تصویر رسید معتبر نیست", 400);
+
+    const session = await mongoose.startSession();
+    try {
+      let payment;
+      await session.withTransaction(async () => {
+        payment = null;
+        const order = await Order.findById(orderId).session(session);
+        if (!order) throw Object.assign(new Error("سفارش یافت نشد"), { status: 404 });
+        if (order.fulfillmentStatus === "CANCELED") {
+          throw Object.assign(new Error("سفارش لغو شده قابل پرداخت نیست"), { status: 409 });
+        }
+        if (order.paymentStatus === "PAID") {
+          throw Object.assign(new Error("این سفارش قبلاً پرداخت شده است"), { status: 400 });
+        }
+
+        // مانده = مبلغ کل − پرداخت‌های تأییدشده (همان محاسبه‌ی مسیرِ رسیدِ مشتری)
+        const paid = await Payment.find({ order: order._id, status: "PAID" }).select("amount").session(session).lean();
+        const remaining = order.totalPrice - paid.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+        if (remaining <= 0) {
+          throw Object.assign(new Error("مانده‌ای برای پرداخت این سفارش باقی نمانده است"), { status: 400 });
+        }
+
+        [payment] = await Payment.create([{
+          order: order._id,
+          method: "BANK_RECEIPT",
+          amount: remaining,
+          status: "PENDING",
+          bankReceipt: { imageUrls: urls, uploadedAt: new Date(), reviewStatus: "PENDING" },
+          meta: { createdByAdmin: String(admin.userId) },
+        }], { session });
+
+        order.payments.push(payment._id);
+        await order.save({ session });
+      });
+
+      return NextResponse.json({ message: "رسید ثبت شد", payment }, { status: 201 });
+    } catch (err) {
+      if (err?.status) return fail(err.message, err.status);
+      throw err;
+    } finally {
+      await session.endSession();
+    }
+  } catch (error) {
+    console.error("[admin/orders/payments]", error);
+    return fail("خطای داخلی سرور", 500);
+  }
+}

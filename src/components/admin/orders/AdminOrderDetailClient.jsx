@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import SenderAddressModal from "@/components/admin/orders/SenderAddressModal";
 import ManualTrackingEditor from "@/components/admin/orders/ManualTrackingEditor";
+import ReceiptUploader from "@/components/payments/ReceiptUploader";
 import OrderPrintOverlay from "@/components/print/OrderPrintOverlay";
 import DownloadInvoiceButton from "@/components/order/DownloadInvoiceButton";
 import FlowProductIdentity from "@/components/order/FlowProductIdentity";
@@ -251,9 +252,9 @@ function ApproveModal({ payment, orderTotal, dueAmount, onConfirm, onClose }) {
         <div className="p-5 space-y-4">
           <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-700 leading-relaxed">
             <div className="flex items-center gap-1.5 font-bold mb-1">
-              <AlertCircle size={12} /><span>مبلغ درج‌شده توسط کاربر</span>
+              <AlertCircle size={12} /><span>{payment.meta?.createdByAdmin ? "رسید ثبت‌شده توسط ادمین" : "مبلغ درج‌شده توسط کاربر"}</span>
             </div>
-            <p>مبلغ اعلامی کاربر: <strong>{formatPrice(payment.amount)} تومان</strong></p>
+            <p>{payment.meta?.createdByAdmin ? "مانده‌ی سفارش هنگام ثبت" : "مبلغ اعلامی کاربر"}: <strong>{formatPrice(payment.amount)} تومان</strong></p>
             <p className="mt-0.5">مبلغ کل سفارش: <strong>{formatPrice(orderTotal)} تومان</strong></p>
             {dueAmount > 0 && dueAmount !== orderTotal && (
               <p className="mt-0.5">مانده قابل پرداخت (پس از تخفیف/پرداخت‌های قبلی): <strong>{formatPrice(dueAmount)} تومان</strong></p>
@@ -308,6 +309,79 @@ function ApproveModal({ payment, orderTotal, dueAmount, onConfirm, onClose }) {
               تأیید پرداخت
             </button>
             <button onClick={onClose}
+              className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold py-2.5 rounded-xl text-sm transition">
+              انصراف
+            </button>
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+/* ─── Admin Receipt Modal (ثبت رسید توسط ادمین) ─────────────────────── */
+// فقط تصویر می‌گیرد؛ مبلغِ واقعی و یورو در ApproveModal (همان مسیرِ تأییدِ رسیدِ مشتری)
+// وارد می‌شود که بلافاصله پس از ثبت باز می‌شود.
+function AdminReceiptModal({ orderId, onCreated, onClose }) {
+  const [urls, setUrls] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async () => {
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}/payments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ receiptImageUrls: urls }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "خطا");
+      toast.success(data.message || "رسید ثبت شد");
+      await onCreated(data.payment);
+    } catch (err) {
+      toast.error(err.message || "خطا در ثبت رسید");
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="fixed inset-0 z-[200] flex items-center justify-center p-4"
+      style={{ background: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)" }}
+      onClick={submitting ? undefined : onClose}
+    >
+      <motion.div
+        initial={{ scale: 0.9, opacity: 0, y: 20 }} animate={{ scale: 1, opacity: 1, y: 0 }}
+        exit={{ scale: 0.9, opacity: 0, y: 20 }}
+        transition={{ type: "spring", damping: 24, stiffness: 280 }}
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto"
+        dir="rtl" onClick={(e) => e.stopPropagation()}
+      >
+        <div className="bg-[var(--color-primary)] px-5 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-2 text-white">
+            <Receipt size={18} />
+            <span className="font-bold text-sm">ثبت رسید پرداخت</span>
+          </div>
+          <button onClick={onClose} disabled={submitting} className="text-white/70 hover:text-white transition">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="p-5 space-y-4">
+          <ReceiptUploader onFileChange={setUrls} onUploadingChange={setUploading} />
+          <p className="text-[11px] text-gray-500 leading-relaxed">
+            پس از ثبت، پنجره‌ی تأیید باز می‌شود تا مبلغ واریزی (و در صورت نیاز یورو) را وارد کنید.
+            اگر آن را ببندید، رسید «در انتظار بررسی» می‌ماند.
+          </p>
+          <div className="flex gap-3">
+            <button onClick={handleSubmit} disabled={submitting || uploading || urls.length === 0}
+              className="flex-1 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white font-bold py-2.5 rounded-xl text-sm
+                transition flex items-center justify-center gap-2 disabled:opacity-60">
+              {submitting || uploading ? <Loader2 size={15} className="animate-spin" /> : <Receipt size={15} />}
+              {uploading ? "در حال آپلود…" : "ثبت رسید"}
+            </button>
+            <button onClick={onClose} disabled={submitting}
               className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-600 font-bold py-2.5 rounded-xl text-sm transition">
               انصراف
             </button>
@@ -1351,6 +1425,11 @@ function PaymentCard({ payment, orderTotal, onViewReceipt, onApprove, onReject, 
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${receiptCfg.color}`}>
                 {receiptCfg.label}
               </span>
+              {payment.meta?.createdByAdmin && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-blue-50 text-blue-600 border-blue-200">
+                  ثبت توسط ادمین
+                </span>
+              )}
               {payment.bankReceipt?.rejectReason && (
                 <span className="text-[10px] text-red-500 truncate">
                   علت: {payment.bankReceipt.rejectReason}
@@ -2249,6 +2328,9 @@ export default function AdminOrderDetailClient({ orderId }) {
   const canEditItems = can("orders.editItems");
   const canAdjustDiscount = can("orders.adjustDiscount");
   const canEditPayment = can("payments.edit");
+  // ثبتِ رسید توسط ادمین — همان کلیدِ تأیید (POST /api/admin/orders/[orderId]/payments)
+  const canAddReceipt = can("payments.approve");
+  const [addReceiptOpen, setAddReceiptOpen] = useState(false);
   // همان کلیدی که کلِ سیستم یورو (شامل قیمت یوروییِ اقلام) با آن گیت شده است
   const canSetCurrency = can("orders.setCurrency");
   // بدونِ این کلید کلِ «منطقه‌ی خطر» رندر نمی‌شود — نه غیرفعال، نه پنهانِ CSSی.
@@ -3200,12 +3282,29 @@ export default function AdminOrderDetailClient({ orderId }) {
             </div>
 
             {/* Payments */}
-            {order.payments?.length > 0 && (
+            {(order.payments?.length > 0 || canAddReceipt) && (
               <div className="bg-white rounded-2xl border border-gray-100 p-5 space-y-3">
-                <h3 className="text-sm font-bold text-gray-700 flex items-center gap-2">
-                  <ReceiptText size={14} className="text-[var(--color-primary)]" />
-                  رسیدها و پرداخت‌ها
-                </h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-gray-700 flex items-center gap-2">
+                    <ReceiptText size={14} className="text-[var(--color-primary)]" />
+                    رسیدها و پرداخت‌ها
+                  </h3>
+                  {/* همان شرط‌هایی که سرور رد می‌کند: لغوشده، پرداخت‌کامل، بدون مانده */}
+                  {canAddReceipt && order.fulfillmentStatus !== "CANCELED"
+                    && order.paymentStatus !== "PAID" && remainingDue > 0 && (
+                    <button
+                      onClick={() => setAddReceiptOpen(true)}
+                      className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--color-primary)]
+                        border border-[var(--color-primary)]/30 hover:bg-[var(--color-primary)]/10 px-2.5 py-1.5 rounded-xl transition"
+                    >
+                      <Plus size={12} /> ثبت رسید
+                    </button>
+                  )}
+                </div>
+
+                {!order.payments?.length && (
+                  <p className="text-xs text-gray-400">هنوز رسید یا پرداختی برای این سفارش ثبت نشده است.</p>
+                )}
 
                 <div className="space-y-3">
                   {order.payments.map((payment, i) => (
@@ -3384,6 +3483,21 @@ export default function AdminOrderDetailClient({ orderId }) {
             dueAmount={remainingDue}
             onConfirm={handleApprovePayment}
             onClose={() => setApproveTarget(null)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Admin Receipt Modal → پس از ثبت، مودالِ تأییدِ همان رسید */}
+      <AnimatePresence>
+        {addReceiptOpen && (
+          <AdminReceiptModal
+            orderId={orderId}
+            onCreated={(payment) => {
+              setAddReceiptOpen(false);
+              setApproveTarget(payment);
+              return fetchOrder();
+            }}
+            onClose={() => setAddReceiptOpen(false)}
           />
         )}
       </AnimatePresence>

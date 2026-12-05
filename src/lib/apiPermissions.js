@@ -225,6 +225,8 @@ export const ADMIN_API_PERMISSIONS = {
     GET: "orderTracking.view",
     POST: "orderTracking.assign",
   },
+  // ثبتِ رسید توسط ادمین؛ همان کلیدِ تأیید، چون رسید بلافاصله از مسیرِ approve تأیید می‌شود
+  "/admin/orders/[orderId]/payments": { POST: "payments.approve" },
   "/admin/payments/[id]/approve": { POST: "payments.approve" },
   "/admin/payments/[id]/reject": { POST: "payments.reject" },
   "/admin/payments/[id]/edit": { PATCH: "payments.edit" },

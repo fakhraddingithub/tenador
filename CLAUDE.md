@@ -650,6 +650,14 @@ identical, and the order is the customer's own (`order.user`, their dashboard, t
 npm run test:admin-order-create   # real route → placeOrder → real schemas and price engine
 ```
 
+**A receipt registered by the admin** («ثبت رسید» in the order page's receipts card) goes through
+`POST /api/admin/orders/[orderId]/payments` (`payments.approve`). It creates exactly the customer's receipt —
+`BANK_RECEIPT`, `PENDING`, amount = the order's remaining balance, ImageKit `https` images only, plus
+`meta.createdByAdmin` — and nothing else: no status change, no notification. The page then opens the normal
+approve modal for it, so the real amount, EUR and order status go through the existing approve route; closing
+that modal leaves the receipt pending. Refused (like the customer route) for canceled, PAID or fully covered orders.
+`npm run test:admin-order-receipt`.
+
 ### Order address printing (sender addresses)
 
 "چاپ برگه آدرس" on the admin order screen → `SenderAddressModal` (pick/add/edit/delete a
