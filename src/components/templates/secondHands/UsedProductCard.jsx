@@ -6,6 +6,7 @@ import Link from "next/link";
 import { FaEye, FaRegHeart, FaHeart, FaArrowLeft } from "react-icons/fa";
 import { FiStar } from "react-icons/fi";
 import VerifiedBadge from "@/components/ui/VerifiedBadge";
+import { IranStock } from "@/components/modules/cart/ProductCard";
 
 export default function UsedProductCard({
   product,
@@ -69,6 +70,15 @@ export default function UsedProductCard({
           sizes="(max-width: 639px) calc((100vw - 48px) / 2), (max-width: 1023px) calc((100vw - 64px) / 3), (max-width: 1439px) 18vw, 246px"
           className="object-contain p-3 transition-all duration-500 group-hover:scale-110"
         />
+        {/* در لیستِ مخلوط («ارسال فوری») کارت باید از کالای نو تمیز داده شود — همان شکلِ بج‌های ProductCard */}
+        {product.isUsed && (
+          <span
+            className="absolute bottom-3 right-0 z-10 py-1 pr-3 pl-5 text-[10px] font-bold text-white bg-gray-800 shadow-sm"
+            style={{ clipPath: "polygon(0 0, 100% 0, 100% 100%, 0 100%, 20% 50%)" }}
+          >
+            دست دوم
+          </span>
+        )}
       </Link>
 
       {/* امتیاز سلامت - هماهنگ با ارتفاع باکس واریانت‌ها */}
@@ -97,6 +107,9 @@ export default function UsedProductCard({
             </p>
           )}
         </div>
+
+        {/* فقط صفحه‌ی «ارسال فوری» این داده را دارد (services/iranStock.service.js) */}
+        {product.iranStock && <IranStock stock={product.iranStock} />}
 
         {/* قیمت به همراه اعداد فارسی */}
         <div className="mt-auto flex flex-col items-center">

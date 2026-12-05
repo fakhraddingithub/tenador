@@ -16,7 +16,8 @@ import {
 } from "@/lib/attributeFilters";
 
 // فیلترهای چندانتخابی → نامِ پارامترِ URL (هر مقدار یک پارامترِ تکراری: ?brand=a&brand=b)
-const LIST_PARAMS = { sports: "sport", categories: "category", brands: "brand", series: "serie" };
+// conditions: نو/دست‌دوم — فقط لیستی که کالای isUsed دارد («ارسال فوری») گزینه‌اش را نشان می‌دهد
+const LIST_PARAMS = { sports: "sport", categories: "category", brands: "brand", series: "serie", conditions: "condition" };
 const FILTER_PARAMS = ["q", "minPrice", "maxPrice", ...Object.values(LIST_PARAMS)];
 
 function readFiltersFromParams(sp) {
@@ -43,6 +44,7 @@ export default function ProductListClient({ products: initialProducts, totalResu
     categories: [],  // حتماً آرایه خالی باشد
     sports: [],      // حتماً آرایه خالی باشد
     series: [],      // حتماً آرایه خالی باشد
+    conditions: [],  // "new" | "used"
     minPrice: 0,
     maxPrice: 0, // 0 = بدون سقف
   });
@@ -50,9 +52,13 @@ export default function ProductListClient({ products: initialProducts, totalResu
   // دسته‌ای که به ورزش‌های انتخاب‌شده تعلق ندارد کنار گذاشته می‌شود (مثلاً «راکتِ پدل»
   // بعد از انتخابِ تنیس)، چه از کلیک بیاید چه از یک لینکِ دست‌کاری‌شده.
   const categoriesById = new Map(products.map((p) => [String(p.category?._id || p.category), p.category]));
+  // بدونِ کالای دست‌دوم گزینه‌ی «وضعیت کالا» نمایش داده نمی‌شود، پس ?condition= از لینک
+  // نباید بی‌صدا همه‌چیز را پنهان کند
+  const hasUsed = products.some((p) => p.isUsed);
   const pruneCategories = (next) => ({
     ...next,
     categories: (next.categories || []).filter((id) => categoryInSports(categoriesById.get(id), next.sports)),
+    conditions: hasUsed ? (next.conditions || []).filter((c) => c === "new" || c === "used") : [],
   });
 
   const writeUrl = (nextFilters, nextTerm) => {
@@ -170,7 +176,11 @@ export default function ProductListClient({ products: initialProducts, totalResu
       // فیلتر ویژگی‌ها (همان منطق مشترکِ صفحه‌ی دسته: substring + AND)
       const matchesAttributes = productMatchesAttrFilters(product, attrFilters, attrMeta);
 
-      return matchesQuery && matchesBrand && matchesSport && matchesCategory && matchesSerie && matchesPrice && matchesAttributes;
+      // فیلتر وضعیت کالا (نو / دست دوم)
+      const matchesCondition = !filters.conditions?.length ||
+                               filters.conditions.includes(product.isUsed ? "used" : "new");
+
+      return matchesQuery && matchesBrand && matchesSport && matchesCategory && matchesSerie && matchesPrice && matchesAttributes && matchesCondition;
     });
   }, [searchTerm, filters, products, attrFilters, attrMeta]);
 

@@ -17,6 +17,11 @@ export function categoryInSports(category, sportIds = []) {
   return sportIds.includes(String(category.sport._id || category.sport));
 }
 
+const CONDITION_OPTIONS = [
+  { _id: "new", title: "نو" },
+  { _id: "used", title: "دست دوم" },
+];
+
 export default function FilterSidebar({
   initialProducts,
   filters,
@@ -62,6 +67,8 @@ export default function FilterSidebar({
       : c,
   );
   const series = seriesOptions ?? getUniqueItems(initialProducts, "serie");
+  // نو/دست‌دوم فقط وقتی معنا دارد که لیست کالای دست‌دوم دارد («ارسال فوری»)؛ بقیه‌ی صفحه‌ها بدون تغییر
+  const conditions = initialProducts.some((p) => p.isUsed) ? CONDITION_OPTIONS : [];
 
   // دامنه‌ی اسلایدرِ قیمت از روی قیمتِ نمایشیِ (تومان) محصولاتِ همین صفحه
   const priceBounds = useMemo(() => {
@@ -79,6 +86,7 @@ export default function FilterSidebar({
       categories: [],
       sports: [],
       series: [],
+      conditions: [],
       minPrice: 0,
       maxPrice: 0, // 0 = بدون سقف
     });
@@ -91,6 +99,7 @@ export default function FilterSidebar({
     (filters.categories?.length || 0) +
     (filters.sports?.length || 0) +
     (filters.series?.length || 0) +
+    (filters.conditions?.length || 0) +
     (filters.minPrice > 0 ? 1 : 0) +
     (filters.maxPrice > 0 ? 1 : 0) +
     countActiveAttrFilters(attrFilters);
@@ -113,6 +122,15 @@ export default function FilterSidebar({
       </div>
 
       <div className="bg-white rounded-[6px] border border-gray-100 shadow-sm overflow-hidden">
+        {conditions.length > 0 && (
+          <FilterGroup
+            title="وضعیت کالا"
+            items={conditions}
+            type="conditions"
+            filters={filters}
+            setFilters={setFilters}
+          />
+        )}
         {topCategoryOptions && (
           <FilterGroup
             title="نوع محصول"

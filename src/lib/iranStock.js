@@ -95,3 +95,32 @@ export function computeIranStock({ units = [], variants = [] }) {
   }
   return result;
 }
+
+/**
+ * دست‌دوم: هر کالا یکتاست و رکوردش در `useditemtrackings` انبار است (کلید: usedProductRef).
+ * همان قاعده‌ی کالای نو: رکوردِ اسکن‌شده روی یک سفارش، موجودی نیست.
+ * @param trackings رکوردهای IR_WAREHOUSE انبارِ ایران { usedProductRef, tenadorOrderId }
+ * @returns شناسه‌ی محصولاتِ دست‌دومِ آزاد (رشته، بدونِ تکرار)
+ */
+export function freeUsedProductIds(trackings = []) {
+  return [...new Set(trackings.filter((t) => t.usedProductRef && !t.tenadorOrderId).map((t) => String(t.usedProductRef)))];
+}
+
+/**
+ * لیستِ «ارسال فوری»: هر کالای دست‌دوم درست بعد از محصولِ نوِ همان مدل، و آن‌هایی
+ * که محصولِ نوشان در لیست نیست در انتها.
+ */
+export function mergeUsedAfterBase(products = [], used = []) {
+  const byBase = new Map();
+  for (const u of used) {
+    const key = id(u.baseProduct);
+    if (!byBase.has(key)) byBase.set(key, []);
+    byBase.get(key).push(u);
+  }
+  const out = products.flatMap((p) => {
+    const mine = byBase.get(id(p)) || [];
+    byBase.delete(id(p));
+    return [p, ...mine];
+  });
+  return [...out, ...[...byBase.values()].flat()];
+}

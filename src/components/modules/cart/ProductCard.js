@@ -170,7 +170,7 @@ const entryText = (e) => {
   return unit ? `${unit} ${value}` : e.value;
 };
 
-function IranStock({ stock }) {
+export function IranStock({ stock }) {
   const labels = stock.variants[0]?.entries.map((e) => e.label).join("، ");
   return (
     <div className="w-full mb-3" dir="rtl">

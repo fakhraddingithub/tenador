@@ -3,8 +3,13 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { listingPage } from "@/lib/seo/listingPagination";
 import { useState, useEffect, useMemo } from "react";
+import dynamic from "next/dynamic";
 import ProductCard from "@/components/modules/cart/ProductCard";
 import QuickViewModal from "@/components/modules/cart/QuickViewModal";
+import UsedProductCard from "@/components/templates/secondHands/UsedProductCard";
+
+// فقط لیستِ مخلوطِ «ارسال فوری» کالای دست‌دوم (isUsed) دارد؛ بقیه این چانک را هرگز لود نمی‌کنند
+const UsedQuickViewModal = dynamic(() => import("@/components/templates/secondHands/Usedquickviewmodal"), { ssr: false });
 import { ProductCardSkeleton } from "@/components/templates/sports/ProductCardSkeleton";
 
 // ۵ ردیف در گرید ۴‌ستونه = ۲۰ محصول در هر صفحه
@@ -103,7 +108,13 @@ export default function ProductList({ products = [], rate, loadedOffset = 0, tot
     <>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
         {visibleProducts.map((product, i) =>
-          i < revealed ? (
+          i < revealed && product.isUsed ? (
+            <UsedProductCard
+              key={product._id}
+              product={product}
+              onQuickView={() => { setSelectedProduct(product); setIsModalOpen(true); }}
+            />
+          ) : i < revealed ? (
             <ProductCard
               key={product._id}
               product={product}
@@ -168,11 +179,18 @@ export default function ProductList({ products = [], rate, loadedOffset = 0, tot
 
       {/* rate به مودال پاس داده می‌شود */}
       <QuickViewModal
-        product={selectedProduct}
+        product={selectedProduct?.isUsed ? null : selectedProduct}
         rate={rate}
-        isOpen={isModalOpen}
+        isOpen={isModalOpen && !selectedProduct?.isUsed}
         onClose={() => { setIsModalOpen(false); setSelectedProduct(null); }}
       />
+      {selectedProduct?.isUsed && (
+        <UsedQuickViewModal
+          product={selectedProduct}
+          isOpen={isModalOpen}
+          onClose={() => { setIsModalOpen(false); setSelectedProduct(null); }}
+        />
+      )}
     </>
   );
 }

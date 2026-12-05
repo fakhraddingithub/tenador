@@ -49,3 +49,26 @@ test("a deleted variantRef is re-matched by the warehouse's variantKey, an ambig
   assert.deepEqual(s.get(P).unresolved, [{ text: "color: blue", count: 1 }, { text: "Size: 9", count: 1 }]);
   assert.equal(s.get(P).total, 4);
 });
+
+const { freeUsedProductIds, mergeUsedAfterBase } = await import("../src/lib/iranStock.js");
+
+test("a used item is in stock until its tracking is scanned onto an order", () => {
+  assert.deepEqual(
+    freeUsedProductIds([
+      { usedProductRef: "u1" },
+      { usedProductRef: "u1" },
+      { usedProductRef: "u2", tenadorOrderId: "o1" },
+      { usedProductRef: "u3", tenadorOrderId: "" },
+      { usedProductRef: null },
+    ]),
+    ["u1", "u3"],
+  );
+});
+
+test("used items follow their base product; orphans go last", () => {
+  const list = mergeUsedAfterBase(
+    [{ _id: "a" }, { _id: "b" }],
+    [{ _id: "u1", baseProduct: "b" }, { _id: "u2", baseProduct: "x" }, { _id: "u3", baseProduct: "a" }, { _id: "u4", baseProduct: "b" }],
+  );
+  assert.deepEqual(list.map((p) => p._id), ["a", "u3", "b", "u1", "u4", "u2"]);
+});

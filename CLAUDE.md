@@ -1921,6 +1921,15 @@ removed on purpose.)
 - Filter labels: categories are per sport, so two categories with the same title (tennis and padel
   «راکت») are shown as «راکت (تنیس)» / «راکت (پدل)» by `FilterSidebar`, from `category.sport`.
 
+**Second-hand items are listed too** (`isUsed: true`, rendered by `UsedProductCard` with the same
+stock block). A used item is in stock when its `useditemtrackings` record (the warehouse's separate
+collection, keyed by `usedProductRef`) is `IR_WAREHOUSE` in an `IRAN` warehouse, not reserved, not
+scanned onto an order (`freeUsedProductIds`), **and** the `UsedProduct` is `available` with no `order`.
+Each one sits right after its new model (`mergeUsedAfterBase`) and carries its base product's
+brand/sport/category/serie/attributes, so every existing filter works on it unchanged; its price is
+its own (EUR → toman). The «وضعیت کالا» (نو / دست دوم, `?condition=`) filter group only appears
+when the list holds a used item, so `/products` and the sport pages are untouched.
+
 ```bash
 npm run test:iran-stock
 ```
