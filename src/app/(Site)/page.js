@@ -30,6 +30,7 @@ const HOME_HEADING = "فروشگاه آنلاین تجهیزات تنیس و پ�
 
 export const metadata = {
   title: { absolute: "17303431" },
+  other: { enamad: "17303431" },
   description:
     "خرید آنلاین راکت، کفش، پوشاک و تجهیزات تخصصی تنیس و پدل از برندهای معتبر با ضمانت اصالت و ارسال سریع.",
   alternates: {
