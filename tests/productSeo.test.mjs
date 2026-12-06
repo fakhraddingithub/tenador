@@ -5,6 +5,8 @@ import { generateProductSchema } from '../src/lib/seo/productSchema.js';
 import { generateBreadcrumbSchema } from '../src/lib/seo/breadcrumbSchema.js';
 import { listingPage, listingCanonical, listingTitle } from '../src/lib/seo/listingPagination.js';
 import { siteHref } from '../src/lib/siteHref.js';
+import { sanitizeRichText } from '../src/lib/sanitizeRichText.js';
+import { sanitizeArticleHtml } from '../src/lib/sanitizeArticleHtml.js';
 import robots from '../src/app/robots.js';
 const product = { name: 'Blade 98', slug: 'blade-98', basePrice: 100000, sku: 'internal-sku', sport: { slug: 'tennis', title: 'تنیس' }, category: { slug: 'racket', title: 'راکت' }, brand: { slug: 'wilson', title: 'ویلسون' }, serie: { slug: 'blade', title: 'بلید' } };
 test('metadata removes markup, preserves Persian and entity text, and falls back when empty', () => {
@@ -56,4 +58,12 @@ test('own-domain links render relative, so they never point at www or cost a red
   };
   for (const [input, expected] of Object.entries(cases)) assert.equal(siteHref(input), expected, input);
   assert.equal(siteHref(undefined), undefined);
+});
+test('rich text and custom HTML links to the site render relative (stored www links included)', () => {
+  const html = '<a href="https://www.tenador.com/tennis/wilson/blade">بلید</a> <a href="https://example.com/x" target="_blank">x</a>';
+  for (const out of [sanitizeRichText(html), sanitizeArticleHtml(html)]) {
+    assert.match(out, /<a href="\/tennis\/wilson\/blade">بلید<\/a>/);
+    assert.match(out, /<a href="https:\/\/example\.com\/x" target="_blank" rel="noopener noreferrer">x<\/a>/);
+  }
+  assert.equal(sanitizeRichText('<a>بدون پیوند</a>'), '<a>بدون پیوند</a>');
 });

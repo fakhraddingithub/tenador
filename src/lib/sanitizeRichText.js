@@ -1,4 +1,5 @@
 import sanitizeHtml from "sanitize-html";
+import { siteHref } from "./siteHref.js";
 
 /**
  * پاک‌سازیِ متنِ غنیِ بلوک‌های متنی (تیتر، پاراگراف، نقل‌قول).
@@ -87,9 +88,15 @@ const OPTIONS = {
     // در رندرِ عمومی جلوگیری می‌کند.
     div: "br",
     p: "br",
+    // پیوندِ مطلق به خودِ سایت (با www یا بی آن) نسبی می‌شود؛ این پاک‌ساز هنگامِ
+    // رندر هم اجرا می‌شود، پس محتوای ذخیره‌شده هم بی‌مهاجرت درست درمی‌آید.
     a: (tagName, attribs) => ({
       tagName,
-      attribs: { ...attribs, ...(attribs.target === "_blank" ? { rel: "noopener noreferrer" } : {}) },
+      attribs: {
+        ...attribs,
+        ...(attribs.href ? { href: siteHref(attribs.href) } : {}),
+        ...(attribs.target === "_blank" ? { rel: "noopener noreferrer" } : {}),
+      },
     }),
   },
 };

@@ -1,4 +1,5 @@
 import sanitizeHtml from "sanitize-html";
+import { siteHref } from "./siteHref.js";
 
 const OPTIONS = {
   allowedTags: [
@@ -21,6 +22,7 @@ const OPTIONS = {
       tagName,
       attribs: {
         ...attribs,
+        ...(attribs.href ? { href: siteHref(attribs.href) } : {}),
         ...(attribs.target === "_blank" ? { rel: "noopener noreferrer" } : {}),
       },
     }),
