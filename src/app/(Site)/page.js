@@ -28,9 +28,9 @@ export const revalidate = 3600;
 
 const HOME_HEADING = "فروشگاه آنلاین تجهیزات تنیس و پدل";
 
+// title.template ِ layout روی page.js ِ همان سطح اعمال نمی‌شود، پس نامِ برند اینجا صریح است.
 export const metadata = {
-  title: { absolute: "17303431" },
-  other: { enamad: "17303431" },
+  title: `${HOME_HEADING} | تنادور`,
   description:
     "خرید آنلاین راکت، کفش، پوشاک و تجهیزات تخصصی تنیس و پدل از برندهای معتبر با ضمانت اصالت و ارسال سریع.",
   alternates: {
