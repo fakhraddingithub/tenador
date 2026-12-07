@@ -125,8 +125,27 @@ export default function Footer({ footer: footerProp }) {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-12">
           {/* Brand Column */}
           <div className="lg:col-span-2">
-            <div className="mb-6 opacity-90">
-              <Image src="/logo/logo.svg" alt="تنادور" width={120} height={120} />
+            <div className="mb-6 flex flex-wrap items-center gap-4">
+              <Image className="opacity-90" src="/logo/logo.svg" alt="تنادور" width={120} height={120} />
+              <div className="w-fit rounded-lg bg-white p-2">
+                <a
+                  referrerPolicy="origin"
+                  target="_blank"
+                  rel="noopener"
+                  href="https://trustseal.enamad.ir/?id=9121705&Code=3QpV3mTKcpgndtSpIuHO8XRpxOebq9xM"
+                  aria-label="استعلام نماد اعتماد الکترونیکی تنادور"
+                >
+                  {/* The seal must load directly from eNamad with the site's origin. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    referrerPolicy="origin"
+                    src="https://trustseal.enamad.ir/logo.aspx?id=9121705&Code=3QpV3mTKcpgndtSpIuHO8XRpxOebq9xM"
+                    alt=""
+                    style={{ cursor: "pointer" }}
+                    code="3QpV3mTKcpgndtSpIuHO8XRpxOebq9xM"
+                  />
+                </a>
+              </div>
             </div>
             {footer.description && (
               <p className="text-[#9da5b3] mb-8 leading-relaxed text-sm whitespace-pre-line">
