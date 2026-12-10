@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { FiMail, FiMapPin, FiPhone } from "react-icons/fi";
 import { FOOTER_SOCIAL_PLATFORMS, normalizeSiteFooter, phoneHref } from "@/lib/siteFooter";
 import { SOCIAL_ICONS } from "./socialIcons";
+import EnamadSeal from "./EnamadSeal";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
 import Image from "next/image";
@@ -127,25 +128,7 @@ export default function Footer({ footer: footerProp }) {
           <div className="lg:col-span-2">
             <div className="mb-6 flex flex-wrap items-center gap-4">
               <Image className="opacity-90" src="/logo/logo.svg" alt="تنادور" width={120} height={120} />
-              <div className="w-fit rounded-lg bg-white p-2">
-                <a
-                  referrerPolicy="origin"
-                  target="_blank"
-                  rel="noopener"
-                  href="https://trustseal.enamad.ir/?id=9121705&Code=3QpV3mTKcpgndtSpIuHO8XRpxOebq9xM"
-                  aria-label="استعلام نماد اعتماد الکترونیکی تنادور"
-                >
-                  {/* The seal must load directly from eNamad with the site's origin. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    referrerPolicy="origin"
-                    src="https://trustseal.enamad.ir/logo.aspx?id=9121705&Code=3QpV3mTKcpgndtSpIuHO8XRpxOebq9xM"
-                    alt=""
-                    style={{ cursor: "pointer" }}
-                    code="3QpV3mTKcpgndtSpIuHO8XRpxOebq9xM"
-                  />
-                </a>
-              </div>
+              <EnamadSeal />
             </div>
             {footer.description && (
               <p className="text-[#9da5b3] mb-8 leading-relaxed text-sm whitespace-pre-line">
