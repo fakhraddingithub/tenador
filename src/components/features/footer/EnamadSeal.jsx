@@ -29,11 +29,10 @@ export default function EnamadSeal() {
       rel="noopener"
       referrerPolicy="origin"
       aria-label="استعلام نماد اعتماد الکترونیکی تنادور"
-      className="relative flex h-32 w-28 flex-col items-center justify-center gap-1 overflow-hidden rounded-lg bg-white p-2 text-slate-800"
+      className="relative block h-32 w-28 overflow-hidden rounded-lg bg-white"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo/enamad.svg" width="72" height="72" alt="" loading="lazy" decoding="async" />
-      <span className="text-xs">نماد اعتماد الکترونیکی</span>
+      <img src="/logo/enamad.png" width="125" height="136" alt="" loading="lazy" decoding="async" className="h-full w-full object-contain p-2" />
       {nearFooter && (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img
