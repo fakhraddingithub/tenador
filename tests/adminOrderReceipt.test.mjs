@@ -11,6 +11,8 @@ import { MongoMemoryReplSet } from "mongodb-memory-server";
 process.env.IMAGEKIT_URL_ENDPOINT = "https://ik.imagekit.io/tenador";
 const { default: Order } = await import("../models/Order.js");
 const { default: Payment } = await import("../models/Payment.js");
+const { default: Installment } = await import("../models/Installment.js");
+const receiptImages = await import("../src/lib/receiptImages.js");
 
 let server, route, approve, denied, permissions;
 
@@ -45,6 +47,9 @@ before(async () => {
     "base/models/registerModels": {},
     "base/models/Order": { default: Order },
     "base/models/Payment": { default: Payment },
+    "base/models/Installment": { default: Installment },
+    "@/lib/receiptImages": receiptImages,
+    "@/lib/revalidate": { revalidateContent() {} },
     "@/lib/requireAdminPermission": { default: async (permission) => {
       permissions.push(permission);
       return { denied, actor: { userId: new mongoose.Types.ObjectId() } };
@@ -60,7 +65,7 @@ before(async () => {
 beforeEach(async () => {
   denied = null;
   permissions = [];
-  await Promise.all([Order.deleteMany({}), Payment.deleteMany({})]);
+  await Promise.all([Order.deleteMany({}), Payment.deleteMany({}), Installment.deleteMany({})]);
 });
 after(async () => { await mongoose.disconnect(); await server?.stop(); });
 
@@ -70,6 +75,76 @@ const makeOrder = (extra = {}) => Order.create({
   items: [{ product: new mongoose.Types.ObjectId(), quantity: 1, unitPrice: 500000 }], ...extra,
 });
 const post = (orderId, body) => route.POST({ json: async () => body }, { params: Promise.resolve({ orderId: String(orderId) }) });
+
+async function fixture(images = [IMG]) {
+  const order = await makeOrder();
+  const { body: { payment } } = await post(order._id, { receiptImageUrls: images });
+  const remove = (changes = {}, orderId = order._id) => route.DELETE({ json: async () => ({
+    paymentId: payment._id, amount: payment.amount, index: 0, images, status: "PENDING", action: "deleteReceipt",
+    confirmImage: true, confirmReceipt: true, ...changes,
+  }) }, { params: Promise.resolve({ orderId: String(orderId) }) });
+  return { order, payment, remove, read: () => Payment.findById(payment._id).lean() };
+}
+
+test("deletes just one selected occurrence and refuses stale or unconfirmed actions", async () => {
+  const images = [IMG, IMG + "?b", IMG, IMG + "?d", IMG + "?e"];
+  const { remove, read } = await fixture(images);
+  const request = { action: "image", index: 2, confirmReceipt: false };
+  assert.equal((await remove({ ...request, confirmImage: false })).status, 400);
+  assert.equal((await remove(request, new mongoose.Types.ObjectId())).status, 404);
+  assert.equal((await remove(request)).status, 200);
+  assert.equal((await remove(request)).status, 409);
+  assert.deepEqual((await read()).bankReceipt.imageUrls, images.filter((_, i) => i !== 2));
+  assert.equal(permissions.at(-1), "payments.edit");
+});
+
+test("last pending image requires both confirmations and removes only its receipt, preserving EUR", async () => {
+  const { order, payment, remove, read } = await fixture();
+  const other = await post(order._id, { receiptImageUrls: [IMG] });
+  await Order.updateOne({ _id: order._id }, { $push: { paymentsEUR: { amount: 10, payment: payment._id } } });
+  assert.equal((await remove({ confirmReceipt: false })).status, 400);
+  assert.equal((await remove({ amount: 1 })).status, 409);
+  assert.deepEqual((await read()).bankReceipt.imageUrls, [IMG]);
+  const res = await remove();
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.equal(await read(), null);
+  const saved = await Order.findById(order._id).lean();
+  assert.deepEqual(saved.payments.map(String), [other.body.payment._id]);
+  assert.equal(saved.paymentsEUR[0].amount, 10);
+  assert.ok(!saved.paymentsEUR[0].payment);
+});
+
+test("an approval during confirmation blocks stale deletion and preserves the settled receipt", async () => {
+  const { order, payment, remove, read } = await fixture();
+  await approve.POST({ json: async () => ({ confirmedAmount: 500000 }) }, { params: { id: payment._id } });
+  assert.equal((await remove()).status, 409);
+  assert.equal((await remove({ status: "PAID", action: "keepReceipt", confirmReceipt: false })).status, 200);
+  const saved = await read();
+  assert.equal(saved.status, "PAID");
+  assert.equal(saved.amount, 500000);
+  assert.deepEqual(saved.bankReceipt.imageUrls, []);
+  assert.equal((await Order.findById(order._id)).paymentStatus, "PAID");
+});
+
+test("unapproved installment down payments must retain one image", async () => {
+  const { order, payment, remove, read } = await fixture([IMG, IMG]);
+  await Installment.collection.insertOne({ order: order._id, downPayment: new mongoose.Types.ObjectId(payment._id) });
+  assert.equal((await remove({ action: "image" })).status, 200);
+  assert.equal((await remove({ images: [IMG] })).status, 409);
+  assert.deepEqual((await read()).bankReceipt.imageUrls, [IMG]);
+});
+
+test("legacy approved image cannot reappear and access denial leaves it untouched", async () => {
+  const { payment, remove, read } = await fixture();
+  await Payment.collection.updateOne({ _id: new mongoose.Types.ObjectId(payment._id) },
+    { $set: { bankReceipt: { imageUrl: IMG, reviewStatus: "APPROVED" } } });
+  denied = { status: 403 };
+  assert.equal((await remove()).status, 403);
+  denied = null;
+  assert.equal((await remove()).status, 409);
+  assert.equal((await remove({ action: "keepReceipt" })).status, 200);
+  assert.deepEqual(receiptImages.receiptImages((await read()).bankReceipt), []);
+});
 
 test("creates a pending receipt for the remaining amount, linked to the order", async () => {
   const order = await makeOrder();

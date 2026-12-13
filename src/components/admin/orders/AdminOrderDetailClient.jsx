@@ -24,6 +24,7 @@ import {
 import SenderAddressModal from "@/components/admin/orders/SenderAddressModal";
 import ManualTrackingEditor from "@/components/admin/orders/ManualTrackingEditor";
 import ReceiptUploader from "@/components/payments/ReceiptUploader";
+import { receiptImages, receiptRemoval } from "@/lib/receiptImages";
 import OrderPrintOverlay from "@/components/print/OrderPrintOverlay";
 import DownloadInvoiceButton from "@/components/order/DownloadInvoiceButton";
 import FlowProductIdentity from "@/components/order/FlowProductIdentity";
@@ -1350,7 +1351,7 @@ function ScanModal({ target, orderId, mode = "choose", onSuccess, onClose }) {
 }
 
 /* ─── Payment Card ──────────────────────────────────────────────────── */
-function PaymentCard({ payment, orderTotal, onViewReceipt, onApprove, onReject, onEdit, eurAmount = null }) {
+function PaymentCard({ payment, orderTotal, onViewReceipt, onApprove, onReject, onEdit, eurAmount = null, isDownPayment, onRemoveImage }) {
   // همان کلیدهایی که /api/admin/payments/[id]/{approve,reject,edit} با آن‌ها گیت شده‌اند
   const { can } = useAdminPermissions();
   const canApprove = can("payments.approve");
@@ -1361,12 +1362,8 @@ function PaymentCard({ payment, orderTotal, onViewReceipt, onApprove, onReject, 
   const receiptStatus = payment.bankReceipt?.reviewStatus;
   const receiptCfg = RECEIPT_STATUS[receiptStatus] || RECEIPT_STATUS.PENDING;
 
-  // ─── چند عکس: هم imageUrls (آرایه جدید) هم imageUrl (تکی قدیمی) پشتیبانی می‌شه
-  const images = payment.bankReceipt?.imageUrls?.length
-    ? payment.bankReceipt.imageUrls
-    : payment.bankReceipt?.imageUrl
-      ? [payment.bankReceipt.imageUrl]
-      : [];
+  const images = receiptImages(payment.bankReceipt);
+  const removal = receiptRemoval(payment, isDownPayment);
 
 
   return (
@@ -1442,10 +1439,10 @@ function PaymentCard({ payment, orderTotal, onViewReceipt, onApprove, onReject, 
           {images.length > 0 && (
             <div className={`grid gap-2 ${images.length === 1 ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-3"}`}>
               {images.map((url, idx) => (
-                <button
-                  key={idx}
+                <div key={idx} className="relative">
+                <button type="button"
                   onClick={() => onViewReceipt(url)}
-                  className="group relative rounded-xl overflow-hidden border border-gray-200
+                  className="group relative w-full rounded-xl overflow-hidden border border-gray-200
                     hover:border-[var(--color-primary)] transition aspect-video bg-gray-100"
                 >
                   <img
@@ -1468,8 +1465,20 @@ function PaymentCard({ payment, orderTotal, onViewReceipt, onApprove, onReject, 
                     </span>
                   )}
                 </button>
+                {onRemoveImage && removal !== "blocked" && (
+                  <button type="button" aria-label={`حذف تصویر ${idx + 1} رسید`}
+                    onClick={() => onRemoveImage(payment, idx, removal)}
+                    className="absolute top-1.5 left-1.5 rounded-lg bg-white/95 p-2 text-red-600 shadow hover:bg-red-600 hover:text-white">
+                    <Trash2 size={15} />
+                  </button>
+                )}
+                </div>
               ))}
             </div>
+          )}
+          {images.length === 0 && <p className="text-xs text-gray-500">این رسید تصویری ندارد.</p>}
+          {onRemoveImage && images.length === 1 && removal === "blocked" && (
+            <p className="text-xs text-amber-700">آخرین تصویر پیش‌پرداخت تا زمان تأیید قابل حذف نیست.</p>
           )}
 
           {/* دکمه‌های تأیید/رد */}
@@ -2361,6 +2370,7 @@ export default function AdminOrderDetailClient({ orderId }) {
   const [senderModalOpen, setSenderModalOpen] = useState(false);
   const [printJob, setPrintJob] = useState(null); // { sender, paperSize } | null
   const [deleting, setDeleting] = useState(false);
+  const [removingImage, setRemovingImage] = useState(false);
 
   const fetchOrder = useCallback(async () => {
     setLoading(true);
@@ -2380,6 +2390,64 @@ export default function AdminOrderDetailClient({ orderId }) {
   }, [orderId]);
 
   useEffect(() => { fetchOrder(); }, [fetchOrder]);
+
+  async function removeReceiptImage(payment, index, action) {
+    const images = receiptImages(payment.bankReceipt);
+    const deletingReceipt = action === "deleteReceipt";
+    const options = {
+      ...getSwalTheme(),
+      showCancelButton: true,
+      cancelButtonText: "انصراف",
+      confirmButtonColor: "#dc2626",
+      focusCancel: true,
+    };
+    const image = await Swal.fire({
+      ...options,
+      imageUrl: images[index],
+      imageHeight: 180,
+      imageAlt: "تصویر انتخاب‌شده رسید",
+      title: `تصویر شماره ${formatPrice(index + 1)} حذف شود؟`,
+      text: deletingReceipt
+        ? "این آخرین تصویر است. در مرحله بعد حذف خود رسید را هم تأیید کنید. با انصراف، هیچ‌چیز حذف نمی‌شود."
+        : action === "keepReceipt"
+          ? "این آخرین تصویر است. رسید تأییدشده و مبلغ پرداختی حفظ می‌شوند."
+          : "فقط این تصویر از رسید حذف می‌شود و بقیه تصاویر باقی می‌مانند.",
+      confirmButtonText: deletingReceipt ? "تأیید تصویر و ادامه" : "حذف تصویر",
+    });
+    if (!image.isConfirmed) return;
+    if (deletingReceipt) {
+      const receipt = await Swal.fire({
+        ...options,
+        icon: "warning",
+        title: "تصویر و خود رسید حذف شوند؟",
+        text: `رسید تأییدنشده به مبلغ ${formatPrice(payment.amount)} تومان همراه با آخرین تصویر آن حذف می‌شود. این کار قابل بازگشت نیست.`,
+        confirmButtonText: "حذف تصویر و رسید",
+      });
+      if (!receipt.isConfirmed) return;
+    }
+    setRemovingImage(true);
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}/payments`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          paymentId: payment._id, status: payment.status, amount: payment.amount, images, index, action,
+          confirmImage: true, confirmReceipt: deletingReceipt,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (res.status === 409 || res.status === 404) await fetchOrder();
+        throw new Error(data.message || "حذف تصویر انجام نشد");
+      }
+      toast.success(data.message);
+      await fetchOrder();
+    } catch (error) {
+      toast.error(error.message || "خطا در حذف تصویر رسید");
+    } finally {
+      setRemovingImage(false);
+    }
+  }
 
   const handleApprovePayment = async (confirmedAmount, eurAmount = null) => {
     try {
@@ -3313,6 +3381,8 @@ export default function AdminOrderDetailClient({ orderId }) {
                       payment={payment}
                       orderTotal={order.totalPrice}
                       onViewReceipt={setLightboxUrl}
+                      isDownPayment={installment?.downPayment?._id === payment._id}
+                      onRemoveImage={canEditPayment && !removingImage ? removeReceiptImage : undefined}
                       onApprove={() => setApproveTarget(payment)}
                       onReject={() => handleRejectPayment(payment._id)}
                       eurAmount={eurByReceipt[String(payment._id)] ?? null}
