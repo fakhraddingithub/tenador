@@ -1,5 +1,7 @@
 'use client'
 
+import UserOrderRow from "@/components/admin/users/UserOrderRow"
+import { orderPayment, orderWorkbook } from "@/components/admin/users/userOrderReport"
 import AdminUserWallet from "@/components/admin/users/AdminUserWallet";
 import AdminInput from "@/components/admin/AdminInput";
 import { useState, useEffect } from 'react'
@@ -12,7 +14,7 @@ import { getUserFullName } from 'base/utils/userName'
 import {
   ArrowRight, User, Mail, Phone, Calendar, Save, Edit3, X,
   Shield, GraduationCap, Wallet, Ban, CheckCircle2, MapPin,
-  Package, CreditCard, Users as UsersIcon, Award, Star, ChevronLeft,
+  Package, CreditCard, Users as UsersIcon, Award, Star, Download,
   Loader2, Hash
 } from 'lucide-react'
 
@@ -44,12 +46,8 @@ const roleOptions = [
 
 const levelLabels = { 0: 'عادی', 1: 'نقره‌ای', 2: 'طلایی', 3: 'پلاتینیوم' }
 
-const paymentStatusMap = {
-  UNPAID: { label: 'پرداخت نشده', cls: 'text-red-600 bg-red-50' },
-  PARTIALLY_PAID: { label: 'پرداخت جزئی', cls: 'text-amber-700 bg-amber-50' },
-  PAID: { label: 'پرداخت شده', cls: 'text-emerald-700 bg-emerald-50' },
-}
 const fulfillmentStatusMap = {
+  NEEDS_PURCHASE: { label: 'باید خریداری شود', cls: 'text-amber-700 bg-amber-50' },
   WAITING: { label: 'در انتظار', cls: 'text-gray-600 bg-gray-100' },
   PROCESSING: { label: 'در حال پردازش', cls: 'text-blue-700 bg-blue-50' },
   SENT: { label: 'ارسال شده', cls: 'text-indigo-700 bg-indigo-50' },
@@ -92,6 +90,7 @@ export default function AdminUserDetailsPage() {
 
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [exporting, setExporting] = useState(false)
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [form, setForm] = useState({})
@@ -211,6 +210,24 @@ export default function AdminUserDetailsPage() {
   }
 
   const { user, addresses, orders, payments, students } = data
+  const rows = orders.map(order => ({
+    order,
+    date: fmtDate(order.createdAt || order.orderDate),
+    payment: order.lines ? orderPayment(order) : { label: '—', cls: 'text-gray-400' },
+    fulfillment: fulfillmentStatusMap[order.fulfillmentStatus] || { label: order.fulfillmentStatus },
+  }))
+
+  async function downloadOrders() {
+    setExporting(true)
+    try {
+      const XLSX = await import("xlsx")
+      XLSX.writeFile(orderWorkbook(XLSX, rows), "orders-" + user._id + ".xlsx", { compression: true })
+    } catch {
+      toast.error("ساخت فایل اکسل انجام نشد")
+    } finally {
+      setExporting(false)
+    }
+  }
 
   return (
     <div className="space-y-5" dir="rtl">
@@ -390,7 +407,16 @@ export default function AdminUserDetailsPage() {
           <AdminUserWallet userId={user._id} canAdjust={canAdjustWallet} onBalanceChange={(balance) => setData(current => ({ ...current, user: { ...current.user, walletBalance: balance } }))} />
 
           <Card>
-            <SectionTitle icon={Package} title="سفارش‌ها" count={orders.length} />
+            <div className="flex items-start justify-between gap-2">
+              <SectionTitle icon={Package} title="سفارش‌ها" count={orders.length} />
+              {orders.length > 0 && can('orders.view') && (
+                <button type="button" disabled={exporting} onClick={downloadOrders}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 disabled:opacity-60">
+                  {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+                  دانلود اکسل
+                </button>
+              )}
+            </div>
             {orders.length > 0 ? (
               <div className="overflow-x-auto -mx-1">
                 <table className="w-full text-right text-xs">
@@ -398,32 +424,16 @@ export default function AdminUserDetailsPage() {
                     <tr className="text-[11px] font-bold text-gray-400 border-b" style={{ borderColor: '#f0ede9' }}>
                       <th className="p-2.5">کد رهگیری</th>
                       <th className="p-2.5">مبلغ</th>
+                      <th className="p-2.5">مبلغ یورویی</th>
                       <th className="p-2.5">پرداخت</th>
                       <th className="p-2.5">وضعیت سفارش</th>
                       <th className="p-2.5">تاریخ</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y" style={{ borderColor: '#f5f3f0' }}>
-                    {orders.map((o) => {
-                      const ps = paymentStatusMap[o.paymentStatus] || {}
-                      const fs = fulfillmentStatusMap[o.fulfillmentStatus] || {}
-                      return (
-                        <tr
-                          key={o._id}
-                          onClick={() => router.push(`/p-admin/admin-orders/${o._id}`)}
-                          className="hover:bg-gray-50/60 cursor-pointer transition-colors"
-                        >
-                          <td className="p-2.5 font-mono font-bold text-gray-700 flex items-center gap-1">
-                            <ChevronLeft size={12} className="text-gray-300" />
-                            {o.trackingCode || '—'}
-                          </td>
-                          <td className="p-2.5 font-bold text-gray-700">{fmtToman(o.totalPrice)}</td>
-                          <td className="p-2.5"><span className={`px-2 py-0.5 rounded-full font-bold ${ps.cls || ''}`}>{ps.label || o.paymentStatus}</span></td>
-                          <td className="p-2.5"><span className={`px-2 py-0.5 rounded-full font-bold ${fs.cls || ''}`}>{fs.label || o.fulfillmentStatus}</span></td>
-                          <td className="p-2.5 font-mono text-gray-400">{fmtDate(o.createdAt || o.orderDate)}</td>
-                        </tr>
-                      )
-                    })}
+                    {rows.map(row => (
+                      <UserOrderRow key={row.order._id} row={row} toman={fmtToman(row.order.totalPrice)} />
+                    ))}
                   </tbody>
                 </table>
               </div>

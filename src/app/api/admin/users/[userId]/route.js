@@ -8,6 +8,9 @@
 import { NextResponse } from "next/server";
 import { isValidObjectId } from "mongoose";
 import connectToDB from "base/configs/db";
+import "base/models/registerModels";
+import { connectWarehouseDB, getItemTrackingModel, getUsedItemTrackingModel } from "@/lib/warehouseDb";
+import { userOrderLines } from "base/services/userOrderLines";
 import Address from "base/models/Address";
 import Order from "base/models/Order";
 import Payment from "base/models/Payment";
@@ -56,8 +59,40 @@ function pickUserAction(changes) {
   return "user.profile.update";
 }
 
+async function attachOrderLines(orders, canTrack) {
+  if (!orders.length) return;
+  const byOrder = new Map();
+  let used = [];
+  let unavailable = canTrack ? null : "دسترسی به رهگیری ندارید";
+  if (canTrack) {
+    try {
+      const db = await connectWarehouseDB();
+      const ids = orders.map(o => String(o._id));
+      const usedIds = orders.flatMap(o => o.items
+        .filter(i => i.usedProduct).map(i => String(i.usedProduct._id)));
+      const [records, usedRecords] = await Promise.all([
+        getItemTrackingModel(db).find({ tenadorOrderId: { $in: ids } })
+          .select("tenadorOrderId status trackingId barcode productRef variantRef orderItemIndex flowNodeId").lean(),
+        usedIds.length ? getUsedItemTrackingModel(db).find({ usedProductRef: { $in: usedIds } })
+          .select("usedProductRef trackingId status").lean() : [],
+      ]);
+      used = usedRecords;
+      for (const record of records) {
+        if (!byOrder.has(record.tenadorOrderId)) byOrder.set(record.tenadorOrderId, []);
+        byOrder.get(record.tenadorOrderId).push(record);
+      }
+    } catch (error) {
+      console.error("[user orders] warehouse", error);
+      unavailable = "وضعیت رهگیری در دسترس نیست";
+    }
+  }
+  for (const order of orders) {
+    order.lines = userOrderLines(order, byOrder.get(String(order._id)) || [], used, unavailable);
+  }
+}
+
 export async function GET(req, { params }) {
-  const { denied } = await requireAdminPermission("users.view");
+  const { ctx, denied } = await requireAdminPermission("users.view");
   if (denied) return denied;
 
   try {
@@ -84,13 +119,27 @@ export async function GET(req, { params }) {
       .lean();
 
     // سفارش‌ها
-    const orders = await Order.find({ user: userId })
+    const canViewOrders = ctx.can("orders.view");
+    const query = Order.find({ user: userId })
       .select(
         "trackingCode items subtotalPrice discountAmount couponDiscount totalPrice paymentMethod paymentStatus fulfillmentStatus orderDate createdAt"
       )
       .sort({ createdAt: -1 })
       .lean();
-
+    if (canViewOrders) {
+      query.select("priceEUR paymentsEUR.amount");
+      const transform = (doc, id) => doc || (id ? { _id: id } : null);
+      query.populate([
+        { path: "items.product", select: "name mainImage", transform },
+        { path: "items.usedProduct", select: "name images warehouseTrackingId assignedBarcode assignedTrackingCode", transform },
+        { path: "items.flowSelections.selectedProduct", select: "name mainImage", transform },
+      ]);
+    }
+    const orders = await query;
+    if (canViewOrders) {
+      await attachOrderLines(orders, ctx.can("orderTracking.view"));
+      for (const order of orders) delete order.items;
+    }
     const orderIds = orders.map((o) => o._id);
 
     // پرداخت‌ها (بر اساس سفارش‌های کاربر)
