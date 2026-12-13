@@ -12,34 +12,25 @@ export function orderPayment(order) {
   return { ...summary, label: "پرداخت نشده", cls: "text-red-600 bg-red-50" };
 }
 
-export function orderWorkbook(XLSX, rows) {
-  const book = XLSX.utils.book_new();
-  book.Workbook = { Views: [{ RTL: true }] };
-  function sheet(name, data, widths, euroColumns = []) {
-    const ws = XLSX.utils.aoa_to_sheet(data);
-    ws["!cols"] = widths.map(wch => ({ wch }));
-    ws["!autofilter"] = { ref: ws["!ref"] };
-    for (let r = 1; r < data.length; r++) {
-      for (const c of euroColumns) {
-        const cell = ws[XLSX.utils.encode_cell({ r, c })];
-        if (cell?.t === "n") cell.z = '#,##0.00" €"';
+export function itemRows(orders, code = "all", status = "all") {
+  return orders.flatMap(order => (order.lines || []).flatMap(line =>
+    line.parts.filter(part => {
+      if (part.unavailable) return code === "all" && status === "all";
+      if (code !== "all" && Boolean(part.code) !== (code === "yes")) return false;
+      switch (status) {
+        case "all": return true;
+        case "unknown": return !part.status && !part.code;
+        case "delivered": return part.status === "DELIVERED";
+        case "pending": return Boolean(part.status) && part.status !== "DELIVERED";
+        case "transit": return ["IN_TRANSIT", "CUSTOMS_HOLD"].includes(part.status);
+        case "france":
+        case "iran": {
+          const country = { FR_WAREHOUSE: "FRANCE", IR_WAREHOUSE: "IRAN" }[part.status]
+            || (["READY_TO_SHIP", "RETURNED", "SOLD"].includes(part.status) && part.warehouse);
+          return country === status.toUpperCase();
+        }
+        default: return false;
       }
-    }
-    XLSX.utils.book_append_sheet(book, ws, name);
-  }
-  sheet("سفارش‌ها", [
-    ["کد سفارش", "تاریخ", "مبلغ (تومان)", "مبلغ (یورو)", "پرداختی (یورو)", "مانده (یورو)", "وضعیت پرداخت", "وضعیت سفارش"],
-    ...rows.map(({ order, date, payment, fulfillment }) => [
-      order.trackingCode || order._id, date, order.totalPrice, payment.priceEUR ?? "—",
-      payment.paidEUR ?? "—", payment.remainingEUR ?? "—", payment.label, fulfillment.label,
-    ]),
-  ], [26, 18, 22, 18, 20, 18, 22, 24], [3, 4, 5]);
-  sheet("اقلام", [
-    ["کد سفارش", "نوع قلم", "نام محصول", "تعداد", "کد و وضعیت رهگیری"],
-    ...rows.flatMap(({ order }) => (order.lines || []).map(line => [
-      order.trackingCode || order._id, line.isSelection ? "انتخاب فرایند" : "اصلی",
-      line.name, line.quantity, line.statuses.join("  |  "),
-    ])),
-  ], [26, 20, 55, 12, 85]);
-  return book;
+    }).map(part => ({ order, line, part }))
+  ));
 }

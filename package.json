@@ -136,6 +136,7 @@
     "bullmq": "^5.65.1",
     "cheerio": "^1.2.0",
     "cloudinary": "^2.8.0",
+    "exceljs": "^4.4.0",
     "framer-motion": "^12.23.26",
     "google-auth-library": "^10.5.0",
     "html-to-image": "^1.11.13",

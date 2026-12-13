@@ -9,7 +9,7 @@ import { NextResponse } from "next/server";
 import { isValidObjectId } from "mongoose";
 import connectToDB from "base/configs/db";
 import "base/models/registerModels";
-import { connectWarehouseDB, getItemTrackingModel, getUsedItemTrackingModel } from "@/lib/warehouseDb";
+import { connectWarehouseDB, getItemTrackingModel, getUsedItemTrackingModel, getWarehouseModel } from "@/lib/warehouseDb";
 import { userOrderLines } from "base/services/userOrderLines";
 import Address from "base/models/Address";
 import Order from "base/models/Order";
@@ -70,11 +70,12 @@ async function attachOrderLines(orders, canTrack) {
       const ids = orders.map(o => String(o._id));
       const usedIds = orders.flatMap(o => o.items
         .filter(i => i.usedProduct).map(i => String(i.usedProduct._id)));
+      const warehouse = { path: "currentWarehouse", model: getWarehouseModel(db), select: "locationType" };
       const [records, usedRecords] = await Promise.all([
         getItemTrackingModel(db).find({ tenadorOrderId: { $in: ids } })
-          .select("tenadorOrderId status trackingId barcode productRef variantRef orderItemIndex flowNodeId").lean(),
+          .select("tenadorOrderId status trackingId barcode productRef variantRef orderItemIndex flowNodeId currentWarehouse").populate(warehouse).lean(),
         usedIds.length ? getUsedItemTrackingModel(db).find({ usedProductRef: { $in: usedIds } })
-          .select("usedProductRef trackingId status").lean() : [],
+          .select("usedProductRef trackingId status currentWarehouse").populate(warehouse).lean() : [],
       ]);
       used = usedRecords;
       for (const record of records) {
@@ -127,18 +128,21 @@ export async function GET(req, { params }) {
       .sort({ createdAt: -1 })
       .lean();
     if (canViewOrders) {
-      query.select("priceEUR paymentsEUR.amount");
+      query.select("priceEUR paymentsEUR.amount paymentsEUR.confirmedAt paymentsEUR.createdAt paymentsEUR.note paymentsEUR.payment paymentsEUR.installmentCheck");
       const transform = (doc, id) => doc || (id ? { _id: id } : null);
       query.populate([
-        { path: "items.product", select: "name mainImage", transform },
-        { path: "items.usedProduct", select: "name images warehouseTrackingId assignedBarcode assignedTrackingCode", transform },
-        { path: "items.flowSelections.selectedProduct", select: "name mainImage", transform },
+        { path: "items.product", select: "name mainImage sku", transform },
+        { path: "items.usedProduct", select: "name images sku warehouseTrackingId assignedBarcode assignedTrackingCode", transform },
+        { path: "items.flowSelections.selectedProduct", select: "name mainImage sku", transform },
       ]);
     }
     const orders = await query;
     if (canViewOrders) {
       await attachOrderLines(orders, ctx.can("orderTracking.view"));
-      for (const order of orders) delete order.items;
+      for (const order of orders) {
+        order.itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
+        delete order.items;
+      }
     }
     const orderIds = orders.map((o) => o._id);
 

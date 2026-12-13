@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import connectToDB from "base/configs/db";
 import requireAdminPermission from "@/lib/requireAdminPermission";
 
+import "base/models/registerModels";
 import User from "base/models/User";
 export async function GET(req) {
   const { denied } = await requireAdminPermission("users.view");
@@ -35,7 +36,7 @@ export async function GET(req) {
     } else if (role === "user") {
       filter.role = "user";
     } else if (role === "store") {
-      filter.role = "store";
+      filter.role = { $in: ["store", "seller"] };
     } else if (role === "national_player") {
       filter.role = "national_player";
     }

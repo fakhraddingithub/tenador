@@ -1,7 +1,9 @@
 'use client'
 
 import UserOrderRow from "@/components/admin/users/UserOrderRow"
-import { orderPayment, orderWorkbook } from "@/components/admin/users/userOrderReport"
+import UserItems from "@/components/admin/users/UserItems"
+import { orderWorkbook } from "@/components/admin/users/orderWorkbook"
+import { orderPayment } from "@/components/admin/users/userOrderReport"
 import AdminUserWallet from "@/components/admin/users/AdminUserWallet";
 import AdminInput from "@/components/admin/AdminInput";
 import { useState, useEffect } from 'react'
@@ -220,10 +222,18 @@ export default function AdminUserDetailsPage() {
   async function downloadOrders() {
     setExporting(true)
     try {
-      const XLSX = await import("xlsx")
-      XLSX.writeFile(orderWorkbook(XLSX, rows), "orders-" + user._id + ".xlsx", { compression: true })
-    } catch {
-      toast.error("ساخت فایل اکسل انجام نشد")
+      const { default: ExcelJS } = await import("exceljs")
+      const book = orderWorkbook(ExcelJS, rows, payments, getUserFullName(user, user.phone), window.location.origin)
+      const blob = new Blob([await book.xlsx.writeBuffer()], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      })
+      const anchor = document.createElement("a")
+      anchor.href = URL.createObjectURL(blob)
+      anchor.download = "tenador-orders-" + user._id + ".xlsx"
+      anchor.click()
+      setTimeout(() => URL.revokeObjectURL(anchor.href), 30000)
+    } catch (error) {
+      toast.error(error.message === "ITEM_COUNT" ? "تعداد اقلام با سفارش‌ها یکسان نیست. اطلاعات را دوباره بارگیری کنید." : "ساخت فایل اکسل انجام نشد")
     } finally {
       setExporting(false)
     }
@@ -481,6 +491,13 @@ export default function AdminUserDetailsPage() {
               <p className="text-xs font-bold text-gray-400 text-center py-6">هیچ پرداختی برای این کاربر ثبت نشده است.</p>
             )}
           </Card>
+
+          {can('orders.view') && (
+            <Card>
+              <SectionTitle icon={Package} title="اقلام سفارش‌داده‌شده" />
+              <UserItems key={user._id} orders={orders} />
+            </Card>
+          )}
 
           {/* Students (coach only) */}
           {user.role === 'coach' && (

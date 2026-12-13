@@ -11,24 +11,34 @@ export function userOrderLines(order, tracked, used, unavailable) {
   return order.items.flatMap((item, index) => {
     const secondHand = item.itemType === "used_product";
     function describe(line, product, quantity, nodeId) {
-      const statuses = [];
+      const parts = [];
+      function add(quantity, status, code, warehouse) {
+        const label = labels[status] || status || "نامشخص";
+        const text = code ? `${code} · ${label}` :
+          `${quantity} عدد بدون کد رهگیری${status ? " (دستی) · " + label : ""}`;
+        parts.push({ quantity, status, code, label, text, warehouse });
+      }
       if (unavailable) {
-        statuses.push(unavailable);
+        parts.push({ quantity, unavailable: true, text: unavailable, label: unavailable });
       } else {
         const records = lineTracking(item, index, nodeId, tracked, used);
         for (const record of records) {
-          statuses.push(`${record.trackingId || record.barcode} · ${labels[record.status] || record.status}`);
+          add(1, record.status, record.trackingId || record.barcode, record.currentWarehouse?.locationType);
         }
         const { manualTracking, remainingCount } = trackingQuantities(line, quantity, records.length);
-        for (const row of manualTracking) {
-          statuses.push(`${row.quantity} عدد بدون کد (دستی) · ${labels[row.status] || row.status}`);
-        }
-        if (remainingCount) statuses.push(`${remainingCount} عدد بدون کد رهگیری`);
+        for (const row of manualTracking) add(row.quantity, row.status);
+        if (remainingCount) add(remainingCount, null);
       }
       return {
         name: product?.name || line.selectedProductName || "محصول نامشخص",
         image: product?.mainImage || product?.images?.[0] || null,
-        quantity, statuses, isSelection: Boolean(nodeId),
+        sku: product?.sku,
+        variant: line.selectedVariantLabel || (line.variantSnapshot || [])
+          .map(v => [v?.label || v?.name, v?.units ? Object.values(v.units).filter(Boolean).join("، ") : v?.value]
+            .filter(Boolean).join(" ")).join("، "),
+        unitPrice: line.unitPrice,
+        secondHand: !nodeId && secondHand,
+        quantity, parts, statuses: parts.map(p => p.text), isSelection: Boolean(nodeId),
       };
     }
     return [

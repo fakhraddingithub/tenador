@@ -5,7 +5,7 @@ import Image from "next/image";
 import { ChevronLeft } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
-function Thumbnail({ line }) {
+export function Thumbnail({ line }) {
   const [preview, setPreview] = useState(null);
   if (!line.image) return null;
   function show(event) {
