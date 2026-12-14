@@ -41,6 +41,10 @@ function sanitizeSeo(value) {
     ogTitle: text(seo.ogTitle, 95),
     ogDescription: text(seo.ogDescription, 320),
     ogImage: safeArticleUrl(seo.ogImage, { media: true }),
+    // فیلدهای پنل سئو: فرم مقاله آن‌ها را نشان نمی‌دهد ولی با spread برمی‌گرداند؛
+    // اگر اینجا نباشند، هر ذخیره‌ی فرم مقاله آن‌ها را پاک می‌کرد.
+    h1: text(seo.h1, 200),
+    focusKeyword: text(seo.focusKeyword, 100),
   };
 }
 

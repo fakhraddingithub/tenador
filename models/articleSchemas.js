@@ -10,6 +10,9 @@ export const SeoSchema = new mongoose.Schema(
     ogTitle: { type: String, trim: true, maxlength: 95, default: "" },
     ogDescription: { type: String, trim: true, maxlength: 320, default: "" },
     ogImage: { type: String, trim: true, default: "" },
+    // ویرایش‌شده در پنل سئو (همان داده، دو فرم): H1 صفحه و کلمه‌ی کلیدی هدف. focusKeyword هرگز خروجی HTML ندارد.
+    h1: { type: String, trim: true, maxlength: 200, default: "" },
+    focusKeyword: { type: String, trim: true, maxlength: 100, default: "" },
   },
   { _id: false },
 );
