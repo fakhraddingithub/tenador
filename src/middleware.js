@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getAdminContext } from "@/lib/adminContext";
 import { canAccessAdminRoute } from "@/lib/permissions";
+import { getRedirectMap } from "@/lib/seo/redirectMap";
+import { normalizeSeoPath } from "@/lib/seo/seoFields";
 
 /**
  * نگهبانِ سمت‌سرورِ پنل مدیریت (فاز ۴).
@@ -29,8 +31,29 @@ function denied(request, reason) {
   return NextResponse.rewrite(url);
 }
 
+/**
+ * ریدایرکت‌های پنل سئو روی صفحه‌های عمومی. هر خطایی → صفحه سرو می‌شود (fail-open).
+ * query ِ درخواست به مقصد اضافه می‌شود (کنارِ query ِ خودِ مقصد، اگر داشته باشد).
+ */
+async function seoRedirect(request) {
+  try {
+    const { pathname, search } = request.nextUrl;
+    const hit = (await getRedirectMap()).get(normalizeSeoPath(pathname));
+    if (!hit) return NextResponse.next();
+    const target = new URL(hit.destination, request.url);
+    for (const [key, value] of new URLSearchParams(search)) target.searchParams.append(key, value);
+    return NextResponse.redirect(target, hit.type);
+  } catch (err) {
+    console.error("[seo-redirects] middleware:", err?.message || err);
+    return NextResponse.next();
+  }
+}
+
+const isGated = (pathname) => /^\/p-(?:user|admin)(?:\/|$)/.test(pathname);
+
 export async function middleware(request) {
   const { pathname, search } = request.nextUrl;
+  if (!isGated(pathname)) return seoRedirect(request);
   const token = request.cookies.get("accessToken")?.value;
 
   if (!token) {
@@ -56,5 +79,7 @@ export async function middleware(request) {
 
 export const config = {
   runtime: "nodejs",
-  matcher: ["/p-user/:path*", "/p-admin/:path*"],
+  // دو الگوی اول همان گیتِ قبلیِ /p-user و /p-admin است (همه‌ی زیرمسیرها، حتی
+  // فایل‌دار)؛ سومی صفحه‌های عمومی برای ریدایرکت‌های پنل سئو، جز فایل‌ها، _next و API.
+  matcher: ["/p-user/:path*", "/p-admin/:path*", "/((?!_next/|api/|.*\\.[a-zA-Z0-9]+$).*)"],
 };

@@ -2980,7 +2980,8 @@ test("the navigation guard reads live membership, not the JWT role claim", () =>
   assert.match(middleware, /getAdminContext\(\{ token \}\)/);
   assert.match(middleware, /canAccessAdminRoute\(ctx\.permissions, pathname \+ search\)/);
   assert.match(middleware, /runtime: "nodejs"/, "کوئریِ mongoose در runtime لبه کار نمی‌کند");
-  assert.match(middleware, /matcher: \["\/p-user\/:path\*", "\/p-admin\/:path\*"\]/);
+  // گیتِ کاملِ پنل‌ها همچنان دو الگوی اولِ matcher است (الگوی سوم ریدایرکت‌های پنل سئو است).
+  assert.match(middleware, /matcher: \["\/p-user\/:path\*", "\/p-admin\/:path\*",/);
 });
 
 test("resolveAdminContext never imports next/headers statically", () => {

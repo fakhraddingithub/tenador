@@ -11,6 +11,10 @@ export async function resolve(specifier, context, next) {
   if (specifier === "next/navigation") return { url: "test:next-navigation", shortCircuit: true };
   // models/Athlete.js is CommonJS; services that import it only need the model name.
   if (specifier === "base/models/Athlete") return { url: "test:athlete-model", shortCircuit: true };
+  // middleware imports next/server without an extension, which bare ESM cannot resolve.
+  if (specifier === "next/server") return next("next/server.js", context);
+  // utils/auth pulls jsonwebtoken (CommonJS named exports); the SEO suites never verify tokens.
+  if (specifier === "base/utils/auth") return { url: "test:auth", shortCircuit: true };
   return resolveAlias(specifier, context, next);
 }
 
@@ -23,6 +27,9 @@ export async function load(url, context, next) {
   }
   if (url === "test:next-navigation") {
     return { format: "module", shortCircuit: true, source: "export const notFound = () => { throw new Error('NEXT_NOT_FOUND'); }; export const permanentRedirect = () => {}; export const redirect = () => {};" };
+  }
+  if (url === "test:auth") {
+    return { format: "module", shortCircuit: true, source: "export const verifyToken = () => null;" };
   }
   if (url === "test:athlete-model") {
     return {
