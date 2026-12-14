@@ -54,3 +54,11 @@ test("a page whose canonical points elsewhere is dropped", () => {
   const out = filterSitemapEntries(byType(), normalizeSitemapSettings({}), { canonicalElsewhere: new Set(["/products/blade-98"]) });
   assert.ok(!out.some((x) => x.url.endsWith("/blade-98")));
 });
+
+test("an active redirect source is never listed (the sitemap lists 200 URLs only)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../src/app/sitemap.js", import.meta.url), "utf8");
+  const helper = source.slice(source.indexOf("async function canonicalElsewherePaths"));
+  assert.match(helper, /SeoRedirect\.find\(\{ active: true \}\)\.select\("source"\)/);
+  assert.match(helper, /paths\.add\(redirect\.source\)/);
+});

@@ -728,6 +728,27 @@ const SECTION_DEFINITIONS = [
   },
 
   {
+    key: "seo",
+    title: "سئو",
+    path: "/p-admin/seo",
+    modules: [
+      {
+        key: "seo",
+        title: "پنل سئو",
+        description: "عنوان، توضیحات، H1، کلمه‌ی کلیدی، کنونیکال، متن معرفی و alt تصاویرِ هر صفحه؛ robots.txt، نقشه‌ی سایت و ریدایرکت‌ها",
+        path: "/p-admin/seo",
+        api: ["/api/admin/seo"],
+        // هیچ نقشِ موجودی این کلیدها را خودکار نمی‌گیرد (جز «دسترسی کامل» که از رجیستری حساب می‌شود).
+        permissions: [
+          { key: "view", title: "مشاهده تنظیمات سئو" },
+          { key: "edit", title: "ویرایش سئوی صفحه‌ها" },
+          { key: "technical", title: "robots.txt، نقشه‌ی سایت و ریدایرکت‌ها" },
+        ],
+      },
+    ],
+  },
+
+  {
     key: "tools",
     title: "ابزارها",
     // بدون آیتم سایدبار — این اکشن‌ها داخل فرم‌های بخش‌های دیگر ظاهر می‌شوند.

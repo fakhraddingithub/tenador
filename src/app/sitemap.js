@@ -17,6 +17,7 @@ import {
   isSharedCategory,
 } from "base/utils/categorySportVisibility";
 import SeoPage from "base/models/SeoPage";
+import SeoRedirect from "base/models/SeoRedirect";
 import { getSeoSetting } from "base/services/seo.service";
 import { normalizeSeoPath } from "@/lib/seo/seoFields";
 import { SITEMAP_SETTING_KEY, filterSitemapEntries, normalizeSitemapSettings } from "@/lib/seo/sitemapSettings";
@@ -336,7 +337,7 @@ export default async function sitemap() {
       ),
     );
 
-  // پنل سئو: نوع‌های خاموش، آدرس‌های حذف‌شده، و صفحه‌هایی که کانونیکالشان جای دیگری است.
+  // پنل سئو: نوع‌های خاموش، آدرس‌های حذف‌شده، صفحه‌هایی که کانونیکالشان جای دیگری است و مبدأِ ریدایرکت‌ها.
   const [settings, canonicalElsewhere] = await Promise.all([
     getSeoSetting(SITEMAP_SETTING_KEY).then(normalizeSitemapSettings),
     canonicalElsewherePaths(articleContent),
@@ -373,6 +374,13 @@ async function canonicalElsewherePaths(articleContent) {
     for (const page of pages) add(page.path, page.canonical);
   } catch (err) {
     console.error("sitemap: SEO canonical lookup failed", err);
+  }
+  // مبدأِ ریدایرکتِ فعال ۳۰۱/۳۰۲ می‌دهد، نه ۲۰۰.
+  try {
+    const redirects = await SeoRedirect.find({ active: true }).select("source").lean();
+    for (const redirect of redirects) paths.add(redirect.source);
+  } catch (err) {
+    console.error("sitemap: redirect lookup failed", err);
   }
   for (const category of articleContent.categories) add(`/${category.slug}`, category.seo?.canonicalUrl);
   for (const article of articleContent.articles) {

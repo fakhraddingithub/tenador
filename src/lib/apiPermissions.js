@@ -263,6 +263,13 @@ export const ADMIN_API_PERMISSIONS = {
     PUT: "homeRolandGarros.edit",
   },
   "/admin/footer": { GET: "footer.view", PUT: "footer.edit" },
+  "/admin/seo/resolve": { GET: "seo.view" },
+  "/admin/seo/page": { PUT: "seo.edit" },
+  "/admin/seo/pages": { GET: "seo.view" },
+  "/admin/seo/robots": { GET: "seo.technical", PUT: "seo.technical", DELETE: "seo.technical" },
+  "/admin/seo/sitemap": { GET: "seo.technical", PUT: "seo.technical" },
+  "/admin/seo/redirects": { GET: "seo.technical", POST: "seo.technical" },
+  "/admin/seo/redirects/[id]": { PATCH: "seo.technical", DELETE: "seo.technical" },
   // انتشار کلیدِ جدا دارد — resolvePagePutPermissions
   "/admin/pages": { GET: "pages.view", PUT: branch("resolvePagePutPermissions") },
 

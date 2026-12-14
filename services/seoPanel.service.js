@@ -1,0 +1,179 @@
+/**
+ * پنل سئو: خواندن و نوشتنِ تنظیماتِ یک صفحه، هر جا که ذخیره می‌شوند.
+ *
+ * | store         | کجا                                                              |
+ * |---------------|------------------------------------------------------------------|
+ * | seoPage       | SeoPage                                                          |
+ * | article       | article.seo (canonical → seo.canonicalUrl) و cover.alt           |
+ * | articleCategory | category.seo                                                    |
+ * | event         | عنوان و توضیحات در event.seo (همان فیلدهای فرمِ کالکشن)، بقیه در SeoPage |
+ *
+ * «یک داده، دو فرم»: فرمِ مقاله/کالکشن و پنل یک مقدار را می‌خوانند و می‌نویسند.
+ * version از updatedAt ِ همان سندها ساخته می‌شود؛ نسخه‌ی کهنه → ۴۰۹.
+ */
+import connectToDB from "base/configs/db";
+import { readSeoOverridesFresh, saveSeoOverrides } from "base/services/seo.service";
+import { resolveSeoPage } from "base/services/seoPageResolver";
+import { absoluteSeoUrl, normalizeSeoPath, validateSeoInput } from "@/lib/seo/seoFields";
+import { sanitizeArticleBlocks } from "@/lib/articleValidation";
+
+const iso = (date) => (date ? new Date(date).toISOString() : "");
+const model = async (name) => (await import(`base/models/${name}`)).default;
+
+/** canonical ِ ذخیره‌شده (نسبی یا کامل) → همان شکلی که پنل نشان می‌دهد. */
+function shownCanonical(value) {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (!text) return "";
+  if (text.startsWith("/") && !text.startsWith("//")) return absoluteSeoUrl(normalizeSeoPath(text));
+  return text;
+}
+
+const fromOverrides = (ov) => ({
+  title: ov?.title || "",
+  description: ov?.description || "",
+  h1: ov?.h1 || "",
+  focusKeyword: ov?.focusKeyword || "",
+  canonical: ov?.canonical || "",
+  introBlocks: ov?.introBlocks || [],
+  imageAlts: ov?.imageAlts || [],
+});
+
+const fromOwnSeo = (seo) => ({
+  title: seo?.title || "",
+  description: seo?.description || "",
+  h1: seo?.h1 || "",
+  focusKeyword: seo?.focusKeyword || "",
+  canonical: shownCanonical(seo?.canonicalUrl),
+  introBlocks: [],
+  imageAlts: [],
+});
+
+async function loadState(page) {
+  await connectToDB();
+  const { store } = page;
+  if (store.type === "article") {
+    const Article = await model("Article");
+    const doc = await Article.findById(store.id).select("seo cover updatedAt").lean();
+    const seo = fromOwnSeo(doc?.seo);
+    if (doc?.cover?.url && doc.cover.alt) seo.imageAlts = [{ url: doc.cover.url, alt: doc.cover.alt, decorative: false }];
+    return { seo, version: iso(doc?.updatedAt), stamp: doc?.updatedAt };
+  }
+  if (store.type === "articleCategory") {
+    const ArticleCategory = await model("ArticleCategory");
+    const doc = await ArticleCategory.findById(store.id).select("seo updatedAt").lean();
+    return { seo: fromOwnSeo(doc?.seo), version: iso(doc?.updatedAt), stamp: doc?.updatedAt };
+  }
+  const ov = await readSeoOverridesFresh(page.key);
+  if (store.type === "event") {
+    const Event = await model("Event");
+    const doc = await Event.findById(store.id).select("seo updatedAt").lean();
+    return {
+      seo: { ...fromOverrides(ov), title: doc?.seo?.title || "", description: doc?.seo?.description || "" },
+      version: `${iso(doc?.updatedAt)}|${ov?.updatedAt || ""}`,
+      stamp: doc?.updatedAt,
+    };
+  }
+  return { seo: fromOverrides(ov), version: ov?.updatedAt || "" };
+}
+
+/** ورودیِ پنل یک URL است؛ کلید و محلِ ذخیره همیشه سمتِ سرور از نو شناخته می‌شوند. */
+export async function readPanelPage(url) {
+  const page = await resolveSeoPage(url);
+  if (!page) return null;
+  const { seo, version } = await loadState(page);
+  return { page, seo, version };
+}
+
+async function canonicalError(canonical) {
+  const target = await resolveSeoPage(canonical);
+  if (!target) return { error: "این آدرس صفحه‌ی عمومیِ شناخته‌شده‌ای در سایت نیست." };
+  const SeoRedirect = await model("SeoRedirect");
+  if (await SeoRedirect.exists({ source: target.path, active: true })) return { error: "این آدرس ریدایرکت می‌شود و نمی‌تواند کنونیکال باشد." };
+  if (target.store.type === "article" || target.store.type === "articleCategory") {
+    const Model = await model(target.store.type === "article" ? "Article" : "ArticleCategory");
+    if (await Model.exists({ _id: target.store.id, "seo.noIndex": true })) return { error: "این صفحه noindex است و نمی‌تواند کنونیکال باشد." };
+  }
+  return { url: absoluteSeoUrl(target.path) };
+}
+
+async function validatePanelInput(page, input) {
+  const { seo, errors } = validateSeoInput(input);
+  if (input?.introBlocks !== undefined) {
+    if (!page.hasIntro) errors.introBlocks = "این صفحه متنِ معرفی ندارد.";
+    else {
+      const blockErrors = {};
+      // بلوکِ «هدر» یک H1 است و صفحه H1 ِ خودش را دارد: به متنِ معرفی راه ندارد.
+      seo.introBlocks = sanitizeArticleBlocks(input.introBlocks, blockErrors).filter((block) => block.type !== "header");
+      const first = Object.values(blockErrors)[0];
+      if (first) errors.introBlocks = String(first);
+    }
+  }
+  if (seo.imageAlts) {
+    const own = new Set(page.images.map((image) => image.url));
+    seo.imageAlts = seo.imageAlts.filter((item) => own.has(item.url));
+    // تصویرِ شاخصِ مقاله تزئینی نیست؛ alt خالی همان رفتارِ فعلی (عنوانِ مقاله) است.
+    if (page.store.type === "article") seo.imageAlts = seo.imageAlts.filter((item) => !item.decorative);
+  }
+  if (seo.canonical && !errors.canonical) {
+    const result = await canonicalError(seo.canonical);
+    if (result.error) errors.canonical = result.error;
+    else seo.canonical = result.url;
+  }
+  return { seo, errors };
+}
+
+class StaleError extends Error {}
+
+async function write(page, seo, state, actor) {
+  const { store } = page;
+  if (store.type === "article" || store.type === "articleCategory") {
+    const Model = await model(store.type === "article" ? "Article" : "ArticleCategory");
+    const $set = {};
+    for (const field of ["title", "description", "h1", "focusKeyword"]) if (seo[field] !== undefined) $set[`seo.${field}`] = seo[field];
+    if (seo.canonical !== undefined) $set["seo.canonicalUrl"] = seo.canonical;
+    if (seo.imageAlts !== undefined && store.type === "article") $set["cover.alt"] = seo.imageAlts[0]?.alt || "";
+    if (!Object.keys($set).length) return;
+    const result = await Model.updateOne({ _id: store.id, updatedAt: state.stamp }, { $set, $currentDate: { updatedAt: true } });
+    if (!result.matchedCount) throw new StaleError();
+    return;
+  }
+  let rest = seo;
+  if (store.type === "event") {
+    const { title, description, ...others } = seo;
+    rest = others;
+    const $set = {};
+    if (title !== undefined) $set["seo.title"] = title;
+    if (description !== undefined) $set["seo.description"] = description;
+    if (Object.keys($set).length) {
+      const Event = await model("Event");
+      const result = await Event.updateOne({ _id: store.id, updatedAt: state.stamp }, { $set });
+      if (!result.matchedCount) throw new StaleError();
+    }
+  }
+  // ponytail: بررسیِ نسخه‌ی SeoPage پیش از نوشتن است، نه اتمیک؛ دو ذخیره‌ی هم‌ثانیه
+  // می‌توانند هر دو بگذرند (آخری می‌ماند). اگر مهم شد: findOneAndUpdate با شرطِ updatedAt.
+  if (Object.keys(rest).length) await saveSeoOverrides({ key: page.key, kind: page.kind, path: page.path, seo: rest, actor });
+}
+
+/**
+ * @returns {{status: 200, body} | {status: 400|404|409, body}}
+ */
+export async function savePanelPage({ url, version, seo: input, actor }) {
+  const page = await resolveSeoPage(url);
+  if (!page) return { status: 404, body: { error: "این آدرس صفحه‌ی عمومیِ قابلِ تنظیم نیست." } };
+  const state = await loadState(page);
+  const stale = () => ({ status: 409, body: { error: "این صفحه از وقتی باز کردید تغییر کرده است. صفحه را دوباره بارگذاری کنید.", seo: state.seo, version: state.version } });
+  if (String(version ?? "") !== state.version) return stale();
+
+  const { seo, errors } = await validatePanelInput(page, input);
+  if (Object.keys(errors).length) return { status: 400, body: { error: Object.values(errors)[0], errors } };
+
+  try {
+    await write(page, seo, state, actor);
+  } catch (err) {
+    if (err instanceof StaleError) return stale();
+    throw err;
+  }
+  const after = await loadState(page);
+  return { status: 200, body: { page, seo: after.seo, version: after.version }, changed: seo };
+}
