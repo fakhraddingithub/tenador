@@ -1,34 +1,9 @@
 import { useState } from "react";
-import { createPortal } from "react-dom";
+import { DeliveryTable } from "./UserItems";
 import Link from "next/link";
-import Image from "next/image";
+import { deliveryRows } from "./userOrderReport";
 import { ChevronLeft } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-
-export function Thumbnail({ line }) {
-  const [preview, setPreview] = useState(null);
-  if (!line.image) return null;
-  function show(event) {
-    const rect = event.currentTarget.getBoundingClientRect();
-    setPreview({
-      left: Math.max(4, Math.min(window.innerWidth - 156, rect.left - 158)),
-      top: Math.max(4, Math.min(window.innerHeight - 156, rect.top - 64)),
-    });
-  }
-  return (
-    <button type="button" aria-label={`تصویر ${line.name}`} className="shrink-0 cursor-zoom-in"
-      onMouseEnter={show} onMouseLeave={() => setPreview(null)}
-      onFocus={show} onBlur={() => setPreview(null)}
-      onKeyDown={e => { if (e.key === "Escape") setPreview(null); }}>
-      <Image src={line.image} width={24} height={24} alt="" className="size-6 rounded object-contain" />
-      {preview && createPortal(
-        <Image src={line.image} alt={line.name} width={152} height={152} style={preview}
-          className="pointer-events-none fixed z-[9999] size-[152px] rounded-xl border border-gray-100 bg-white object-contain p-2 shadow-xl" />,
-        document.body
-      )}
-    </button>
-  );
-}
 
 export default function UserOrderRow({ row, toman }) {
   const [open, setOpen] = useState(false);
@@ -66,17 +41,7 @@ export default function UserOrderRow({ row, toman }) {
             <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }}
               className="overflow-hidden bg-gray-50/60 px-3 text-[11px] text-gray-600">
-              {!order.lines.length && <p className="py-3">قلمی ثبت نشده است.</p>}
-              {order.lines.map((line, index) => (
-                <div key={index} className={`flex items-center gap-2 border-b border-gray-100 py-2 last:border-0 ${line.isSelection ? "pr-6" : ""}`}>
-                  <Thumbnail line={line} />
-                  <span className="max-w-64 font-bold">{line.name}</span>
-                  <span className="whitespace-nowrap text-gray-500">{line.quantity} عدد</span>
-                  <div className="mr-auto text-left leading-5">
-                    {line.statuses.map((status, i) => <p key={i}><bdi>{status}</bdi></p>)}
-                  </div>
-                </div>
-              ))}
+              <DeliveryTable rows={deliveryRows([order])} />
             </motion.div>
           </td>
         </motion.tr>}

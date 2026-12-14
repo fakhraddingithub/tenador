@@ -111,6 +111,37 @@ const rows = (delivered = 3, transit = 4) => [
   ...(transit ? [{ status: "IN_TRANSIT", quantity: transit }] : []),
 ];
 
+test("admin delivery covers main and flow quantities, preserves scans and survives sync", async () => {
+  const order = await seed(3);
+  const extra = await mongoose.models.Product.create({ name: "Extra" });
+  order.items[0].flowSelections = [{ nodeType: "category", nodeId: "extra", selectedProduct: extra._id }];
+  order.items[0].manualTracking = rows(0, 1);
+  await order.save();
+  const scan = await track(order);
+  await track(order, { node: "extra" });
+  const saveDelivery = async () => {
+    const doc = await Order.findById(order._id).select("+items.manualTrackingHistory +items.flowSelections.manualTrackingHistory");
+    await sync.deliverOrderLines(doc, adminId, new Date());
+    doc.fulfillmentStatus = "DELIVERED";
+    await doc.save();
+  };
+  await saveDelivery();
+  await saveDelivery();
+  const saved = await read(order);
+  for (const line of [saved.items[0], saved.items[0].flowSelections[0]]) {
+    assert.deepEqual(asJson(line.manualTracking), rows(2, 0));
+    assert.equal(line.manualDeliveredTrackingIds.length, 1);
+    assert.equal(line.manualTrackingHistory.length, 1);
+    assert.equal(line.manualTrackingRevision, 1);
+  }
+  assert.equal((await Tracking.findById(scan._id)).status, "IN_TRANSIT");
+  assert.equal(await sync.syncOrderFulfillmentFromTracking(order._id), null);
+  assert.equal((await read(order)).fulfillmentStatus, "DELIVERED");
+  const response = await route.GET({}, params(order));
+  assert.equal(response.body.itemsWithTracking[0].trackingItems[0].status, "DELIVERED");
+  assert.equal(response.body.itemsWithTracking[0].flowTracking[0].trackingItems[0].status, "DELIVERED");
+});
+
 async function save(order, manualTracking = rows(), extra = {}) {
   return route.POST(request({ action: "set_manual", orderItemIndex: 0,
     itemId: String(order.items[0]._id), revision: 0, manualTracking, ...extra }), params(order));

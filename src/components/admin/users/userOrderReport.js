@@ -12,25 +12,21 @@ export function orderPayment(order) {
   return { ...summary, label: "پرداخت نشده", cls: "text-red-600 bg-red-50" };
 }
 
-export function itemRows(orders, code = "all", status = "all") {
+// The workbook keeps raw tracking rows. The two on-screen tables group units by delivery.
+export function itemRows(orders) {
   return orders.flatMap(order => (order.lines || []).flatMap(line =>
-    line.parts.filter(part => {
-      if (part.unavailable) return code === "all" && status === "all";
-      if (code !== "all" && Boolean(part.code) !== (code === "yes")) return false;
-      switch (status) {
-        case "all": return true;
-        case "unknown": return !part.status && !part.code;
-        case "delivered": return part.status === "DELIVERED";
-        case "pending": return Boolean(part.status) && part.status !== "DELIVERED";
-        case "transit": return ["IN_TRANSIT", "CUSTOMS_HOLD"].includes(part.status);
-        case "france":
-        case "iran": {
-          const country = { FR_WAREHOUSE: "FRANCE", IR_WAREHOUSE: "IRAN" }[part.status]
-            || (["READY_TO_SHIP", "RETURNED", "SOLD"].includes(part.status) && part.warehouse);
-          return country === status.toUpperCase();
-        }
-        default: return false;
-      }
-    }).map(part => ({ order, line, part }))
+    line.parts.map(part => ({ order, line, part }))
   ));
+}
+
+export function deliveryRows(orders, filter = "all") {
+  return orders.flatMap(order => (order.lines || []).flatMap(line => {
+    const quantities = new Map();
+    for (const part of line.parts) {
+      const status = part.unavailable ? "unavailable" : part.status === "DELIVERED" ? "delivered" : "pending";
+      if (filter !== "all" && filter !== status) continue;
+      quantities.set(status, (quantities.get(status) || 0) + part.quantity);
+    }
+    return Array.from(quantities, ([status, quantity]) => ({ order, line, status, quantity }));
+  }));
 }

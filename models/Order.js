@@ -13,12 +13,15 @@ const ManualTrackingSchema = new mongoose.Schema({
 }, { _id: false });
 
 const manualTrackingFields = () => ({
+  // Manual delivery of scanned units is scoped to the exact warehouse records.
+  manualDeliveredTrackingIds: { type: [String], default: undefined },
   manualTracking: { type: [ManualTrackingSchema], default: undefined },
   manualTrackingRevision: { type: Number, default: 0 },
   manualTrackingHistory: {
     type: [new mongoose.Schema({
       before: [ManualTrackingSchema],
       after: [ManualTrackingSchema],
+      deliveredTrackingIds: { type: [String], default: undefined },
       by: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
       at: { type: Date, default: Date.now },
     }, { _id: false })],

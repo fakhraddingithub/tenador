@@ -1,64 +1,95 @@
 import { useState } from "react";
 import Link from "next/link";
-import { itemRows } from "./userOrderReport";
-import { Thumbnail } from "./UserOrderRow";
+import { deliveryRows } from "./userOrderReport";
+import { createPortal } from "react-dom";
+import Image from "next/image";
 
-const filters = [
-  ["all", "همه وضعیت‌ها"], ["delivered", "تحویل شده"], ["pending", "تحویل نشده"],
-  ["france", "فرانسه"], ["transit", "در مسیر و گمرک"], ["iran", "ایران"], ["unknown", "نامشخص"],
-];
+function Thumbnail({ line }) {
+  const [preview, setPreview] = useState(null);
+  if (!line.image) return null;
+  function show(event) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setPreview({
+      left: Math.max(4, Math.min(window.innerWidth - 156, rect.left - 158)),
+      top: Math.max(4, Math.min(window.innerHeight - 156, rect.top - 64)),
+    });
+  }
+  return (
+    <button type="button" aria-label={`تصویر ${line.name}`} className="shrink-0 cursor-zoom-in"
+      onMouseEnter={show} onMouseLeave={() => setPreview(null)}
+      onFocus={show} onBlur={() => setPreview(null)}
+      onKeyDown={e => { if (e.key === "Escape") setPreview(null); }}>
+      <Image src={line.image} width={24} height={24} alt="" className="size-6 rounded object-contain" />
+      {preview && createPortal(
+        <Image src={line.image} alt={line.name} width={152} height={152} style={preview}
+          className="pointer-events-none fixed z-[9999] size-[152px] rounded-xl border border-gray-100 bg-white object-contain p-2 shadow-xl" />,
+        document.body
+      )}
+    </button>
+  );
+}
 
-export default function UserItems({ orders }) {
-  const [code, setCode] = useState("all");
-  const [status, setStatus] = useState("all");
-  const rows = itemRows(orders, code, status);
-  const unavailable = orders.some(o => o.lines?.some(l => l.parts.some(p => p.unavailable)));
-  const style = "rounded-lg border border-gray-200 bg-white px-2 py-2 text-xs font-bold text-gray-700";
-  return <>
-    <div className="mb-3 flex flex-wrap items-center gap-2">
-      <select aria-label="کد رهگیری کالا" className={style} value={code} onChange={e => setCode(e.target.value)}>
-        <option value="all">همه اقلام</option>
-        <option value="yes">دارای کد رهگیری</option>
-        <option value="no">بدون کد رهگیری</option>
-      </select>
-      <select aria-label="وضعیت کالا" className={style} value={status} onChange={e => setStatus(e.target.value)}>
-        {filters.map(([key, title]) => <option key={key} value={key}>{title}</option>)}
-      </select>
-      <span aria-live="polite" className="mr-auto text-xs text-gray-500">
-        {rows.reduce((n, r) => n + r.part.quantity, 0).toLocaleString("fa-IR")} عدد
-      </span>
-    </div>
-    {unavailable && <p className="pb-2 text-xs text-amber-700">اقلامی که اطلاعات رهگیری آن‌ها در دسترس نیست فقط در فهرست کامل نمایش داده می‌شوند.</p>}
-    <div className="max-h-[480px] overflow-auto">
+const filters = [["delivered", "تحویل داده شده"], ["pending", "تحویل داده نشده"]];
+
+export function DeliveryTable({ rows, withOrder = false }) {
+  return (
+    <div className={withOrder ? "max-h-[480px] overflow-auto" : ""}>
       <table className="w-full text-right text-xs">
         <thead className="sticky top-0 bg-white text-gray-500">
-          <tr>{["کالا و تعداد", "وضعیت و رهگیری", "کد سفارش"].map(h => <th key={h} className="p-2.5">{h}</th>)}</tr>
+          <tr>
+            <th className="p-2">کالا</th>
+            <th className="w-16 p-2 text-center">تعداد</th>
+            <th className="w-32 p-2">وضعیت</th>
+            {withOrder && <th className="w-36 p-2">کد سفارش</th>}
+          </tr>
         </thead>
         <tbody>
-          {rows.map(({ order, line, part }, i) => (
-            <tr key={order._id + "-" + i} className="border-t border-gray-100 hover:bg-gray-50">
-              <td className="p-2.5">
+          {rows.map(({ order, line, status, quantity }, i) => (
+            <tr key={order._id + "-" + i} className="border-t border-gray-100">
+              <td className={line.isSelection ? "p-2 pr-6" : "p-2"}>
                 <div className="flex items-center gap-2">
                   <Thumbnail line={line} />
-                  <div className="min-w-28 font-bold text-gray-700">
+                  <div className="min-w-24 font-bold text-gray-700">
                     {line.name}
-                    <p className="mt-1 text-[11px] font-normal text-gray-500">{part.quantity} عدد {line.variant} {line.isSelection && "· جانبی"}</p>
+                    {line.variant && <p className="text-[11px] font-normal text-gray-500">{line.variant}</p>}
                   </div>
                 </div>
               </td>
-              <td className="p-2.5">
-                <span className={part.status === "DELIVERED" ? "text-emerald-700" : "text-gray-700"}>{part.label}</span>
-                {!part.unavailable && <p className="mt-1 text-[11px] text-gray-500"><bdi>{part.code || (part.status ? "بدون کد · دستی" : "بدون کد")}</bdi></p>}
+              <td className="p-2 text-center tabular-nums">{quantity.toLocaleString("fa-IR")}</td>
+              <td className="whitespace-nowrap p-2 text-[11px]">
+                {status === "delivered" ? <span className="text-emerald-700">تحویل داده شده</span>
+                  : status === "pending" ? <span className="text-amber-800">تحویل داده نشده</span>
+                  : "اطلاعات در دسترس نیست"}
               </td>
-              <td className="p-2.5">
+              {withOrder && <td className="p-2">
                 <Link prefetch={false} className="font-mono font-bold text-[var(--color-primary)] hover:underline"
                   href={`/p-admin/admin-orders/${order._id}`}>{order.trackingCode || order._id}</Link>
-              </td>
+              </td>}
             </tr>
           ))}
         </tbody>
       </table>
-      {!rows.length && <p className="py-6 text-center text-xs text-gray-500">قلمی با این مشخصات پیدا نشد.</p>}
+      {!rows.length && <p className="py-5 text-center text-xs text-gray-500">قلمی برای نمایش وجود ندارد.</p>}
     </div>
+  );
+}
+
+export default function UserItems({ orders }) {
+  const [filter, setFilter] = useState("all");
+  const rows = deliveryRows(orders, filter);
+  return <>
+    <div className="mb-3 flex flex-wrap items-center gap-2">
+      {filters.map(([key, label]) => (
+        <button key={key} type="button" aria-pressed={filter === key}
+          onClick={() => setFilter(filter === key ? "all" : key)}
+          className="cursor-pointer rounded-lg border border-gray-200 px-3 py-2 text-xs font-bold text-gray-600 aria-pressed:border-[var(--color-primary)] aria-pressed:bg-[var(--color-primary)] aria-pressed:text-white">
+          {label}
+        </button>
+      ))}
+      <span aria-live="polite" className="mr-auto text-xs text-gray-500">
+        {rows.reduce((n, row) => n + row.quantity, 0).toLocaleString("fa-IR")} عدد
+      </span>
+    </div>
+    <DeliveryTable rows={rows} withOrder />
   </>;
 }

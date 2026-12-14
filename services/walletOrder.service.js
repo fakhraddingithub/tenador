@@ -137,10 +137,13 @@ export async function refundOrderWallet(order, maximum, session) {
   return refund;
 }
 
-export async function updateOrderWithWallet(orderId, update) {
+export async function updateOrderWithWallet(orderId, update, beforeUpdate) {
   return runWithOptionalTransaction(async (session) => {
-    const order = await Order.findById(orderId).session(session);
+    const query = Order.findById(orderId).session(session);
+    if (beforeUpdate) query.select("+items.manualTrackingHistory +items.flowSelections.manualTrackingHistory");
+    const order = await query;
     if (!order) return null;
+    if (beforeUpdate) await beforeUpdate(order);
     const hadWallet = order.walletPaid > 0;
     const wasPaid = order.paymentStatus === "PAID";
     if (update.fulfillmentStatus === "CANCELED") {

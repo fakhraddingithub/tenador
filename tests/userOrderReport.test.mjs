@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import { orderWorkbook } from "../src/components/admin/users/orderWorkbook.js";
 import { userOrderLines } from "../services/userOrderLines.js";
-import { orderPayment, itemRows } from "../src/components/admin/users/userOrderReport.js";
+import { orderPayment, deliveryRows } from "../src/components/admin/users/userOrderReport.js";
 
 test("settlement uses only the order total and recorded EUR payments", () => {
   const order = { items: [{ priceEUR: 20 }], paymentStatus: "PAID", totalPrice: 1000 };
@@ -52,25 +52,15 @@ function sample() {
   return order;
 }
 
-test("both filters apply to the same unit, not sibling quantities", () => {
+test("delivery groups quantities and includes all unassigned units in pending", () => {
   const order = sample();
-  const count = (code, status) => itemRows([order], code, status).reduce((n, r) => n + r.part.quantity, 0);
-  assert.equal(count(), 5);
-  assert.equal(count("yes", "iran"), 0);
-  assert.equal(count("no", "iran"), 2);
-  assert.equal(count("no", "unknown"), 1);
-  assert.equal(count("yes", "delivered"), 1);
-  assert.equal(count("yes", "transit"), 1);
-  assert.equal(count("all", "pending"), 3);
+  const rows = status => deliveryRows([order], status).map(r => [r.status, r.quantity]);
+  assert.deepEqual(rows(), [["delivered", 1], ["pending", 4]]);
+  assert.deepEqual(rows("pending"), [["pending", 4]]);
+  assert.deepEqual(rows("delivered"), [["delivered", 1]]);
   order.lines = userOrderLines(order, [], [], "قطع ارتباط");
-  assert.equal(count("no", "unknown"), 0);
-  assert.equal(count(), 5);
-  order.lines = userOrderLines(order, [
-    { orderItemIndex: 0, trackingId: "T", status: "READY_TO_SHIP", currentWarehouse: { locationType: "FRANCE" } },
-    { orderItemIndex: 0, trackingId: "C", status: "CUSTOMS_HOLD" },
-  ], []);
-  assert.equal(count("yes", "france"), 1);
-  assert.equal(count("yes", "transit"), 1);
+  assert.deepEqual(rows("pending"), []);
+  assert.deepEqual(rows(), [["unavailable", 5]]);
 });
 
 test("xlsx round trip preserves item quantities, RTL layout, receipt links and numeric amounts", async () => {

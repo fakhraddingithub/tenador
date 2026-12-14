@@ -27,7 +27,7 @@ import { syncOrderFulfillmentFromTracking } from "@/lib/orderFulfillmentSync";
 
 import requireAdminPermission from "@/lib/requireAdminPermission";
 import { acquireTrackingMutation } from "base/services/orderTrackingMutation";
-import { manualTrackingCount, trackingQuantities, matchMainTracking, lineTracking, validateManualTracking } from "@/lib/manualTracking";
+import { manualTrackingCount, trackingQuantities, matchMainTracking, lineTracking, validateManualTracking, applyManualDelivery } from "@/lib/manualTracking";
 import { revalidateContent } from "@/lib/revalidate";
 import { claimTracking, reservationError } from "@/lib/trackingReservation";
 
@@ -145,7 +145,7 @@ export async function GET(req, { params }) {
       const usedRelated = isUsed
         ? usedTrackingByProduct.get(item.usedProduct?._id?.toString()) || []
         : [];
-      const mainRelated = [...matchMainTracking(item, index, trackingItems), ...usedRelated];
+      const mainRelated = applyManualDelivery(item, [...matchMainTracking(item, index, trackingItems), ...usedRelated]);
       const mainRequired = isUsed ? 1 : item.quantity;
 
       // خطوط انتخاب فرایند (فقط نودهای category که محصول فیزیکی دارند)
@@ -154,9 +154,7 @@ export async function GET(req, { params }) {
         .map((s) => {
           const sp = s.selectedProduct;
           const spIsObj = sp && typeof sp === "object";
-          const related = trackingItems.filter(
-            (t) => t.flowNodeId === s.nodeId && t.orderItemIndex === index
-          );
+          const related = lineTracking(item, index, s.nodeId, trackingItems);
           return {
             nodeId: s.nodeId,
             nodeLabel: s.nodeLabel || "",

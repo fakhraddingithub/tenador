@@ -2527,7 +2527,11 @@ export default function AdminOrderDetailClient({ orderId }) {
       const res = await fetch(`/api/admin/orders/${orderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paymentStatus: payStatus, fulfillmentStatus: fulStatus }),
+        body: JSON.stringify({
+          paymentStatus: payStatus,
+          fulfillmentStatus: fulStatus === order.fulfillmentStatus && payStatus !== order.paymentStatus
+            ? undefined : fulStatus,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "خطا");
@@ -2956,6 +2960,9 @@ export default function AdminOrderDetailClient({ orderId }) {
                       </select>
                     </div>
                   </div>
+                  {fulStatus === "DELIVERED" && (fulStatus !== order.fulfillmentStatus || payStatus === order.paymentStatus) && (
+                    <p className="text-xs text-emerald-800">با ذخیره، تحویل همه اقلام اصلی و جانبی این سفارش به‌صورت دستی ثبت می‌شود.</p>
+                  )}
                   <button onClick={handleSaveStatus} disabled={saving}
                     className="w-full bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white font-bold py-2.5 rounded-xl text-sm
                       transition flex items-center justify-center gap-2 disabled:opacity-60">

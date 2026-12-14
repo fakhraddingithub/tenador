@@ -65,11 +65,52 @@ export function matchMainTracking(item, index, trackingItems) {
 }
 
 export function lineTracking(item, index, flowNodeId, trackingItems, usedItems = []) {
-  if (flowNodeId) return trackingItems.filter((t) => t.orderItemIndex === index && t.flowNodeId === flowNodeId);
-  return [
+  const line = flowNodeId ? item.flowSelections?.find(s => s.nodeId === flowNodeId) : item;
+  const records = flowNodeId ? trackingItems.filter((t) => t.orderItemIndex === index && t.flowNodeId === flowNodeId) : [
     ...matchMainTracking(item, index, trackingItems),
     ...(item.itemType === "used_product" ? usedItems.filter((t) => t.usedProductRef === id(item.usedProduct)) : []),
   ];
+  return applyManualDelivery(line, records);
+}
+
+export function applyManualDelivery(line, records) {
+  if (!line?.manualDeliveredTrackingIds?.length) return records;
+  const delivered = new Set(line.manualDeliveredTrackingIds);
+  return records.map(record => delivered.has(id(record))
+    ? { ...record, status: "DELIVERED", manuallyDelivered: true }
+    : record);
+}
+
+// Never add a second manual unit for a scanned product.
+export function markLinesDelivered(order, snapshot, tracked, used, by, at) {
+  for (const [index, item] of snapshot.items.entries()) {
+    const target = order.items[index];
+    function mark(line, quantity, nodeId) {
+      const records = lineTracking(item, index, nodeId, tracked, used);
+      const remaining = quantity - records.length;
+      if (remaining < 0) {
+        throw Object.assign(new Error("تعداد کدهای رهگیری از تعداد کالا بیشتر است"), { status: 409 });
+      }
+      const ids = records.map(id).sort();
+      const before = (line.manualTracking || []).map(({ status, quantity }) => ({ status, quantity }));
+      const after = remaining ? [{ status: "DELIVERED", quantity: remaining }] : [];
+      if (line.procurementStatus === "TO_PURCHASE") line.procurementStatus = null;
+      if (JSON.stringify(before) === JSON.stringify(after) &&
+          JSON.stringify(line.manualDeliveredTrackingIds || []) === JSON.stringify(ids)) return;
+      line.manualTracking = after;
+      line.manualDeliveredTrackingIds = ids;
+      line.manualTrackingRevision = (line.manualTrackingRevision || 0) + 1;
+      line.manualTrackingHistory ??= [];
+      line.manualTrackingHistory.push({ before, after, deliveredTrackingIds: ids, by, at });
+    }
+    mark(target, item.itemType === "used_product" ? 1 : item.quantity, null);
+    for (const selection of target.flowSelections || []) {
+      if (selection.nodeType === "category" && selection.selectedProduct) {
+        mark(selection, item.quantity, selection.nodeId);
+      }
+    }
+  }
+  order.manualTrackingEnabled = true;
 }
 
 // Only orders that have opted into manual tracking use quantity-complete delivery.

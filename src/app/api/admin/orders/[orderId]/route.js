@@ -16,7 +16,9 @@ import Order from "base/models/Order";
 import Installment from "base/models/Installment";
 import { deriveCheckStatus, summarizeInstallment } from "base/services/installmentService";
 import { eurPaidByLink, eurSummary } from "base/services/orderEurRecalc";
-import { syncOrderFulfillmentFromTracking } from "@/lib/orderFulfillmentSync";
+import { syncOrderFulfillmentFromTracking, deliverOrderLines } from "@/lib/orderFulfillmentSync";
+import { acquireTrackingMutation } from "base/services/orderTrackingMutation";
+import { revalidateContent } from "@/lib/revalidate";
 import { markOrderUsedProductsSold } from "@/lib/usedProductOrderStatus";
 import { deleteOrderPermanently } from "base/services/orderDeletion";
 import { updateOrderWithWallet } from "base/services/walletOrder.service";
@@ -265,7 +267,18 @@ export async function PATCH(req, { params }) {
     if (paymentStatus) update.paymentStatus = paymentStatus;
     if (fulfillmentStatus) update.fulfillmentStatus = fulfillmentStatus;
 
-    await updateOrderWithWallet(orderId, update);
+    if (fulfillmentStatus === "DELIVERED") {
+      const release = await acquireTrackingMutation(orderId);
+      try {
+        await updateOrderWithWallet(orderId, update, order =>
+          deliverOrderLines(order, admin.userId, update.reviewedAt));
+      } finally {
+        await release();
+      }
+      revalidateContent(["orders"]);
+    } else {
+      await updateOrderWithWallet(orderId, update);
+    }
     const order = await Order.findById(orderId)
       .populate({
         path: "user",
@@ -321,6 +334,7 @@ export async function PATCH(req, { params }) {
     );
   } catch (error) {
     console.error("[admin/orders/:id PATCH]", error);
+    if ([404, 409].includes(error.status)) return NextResponse.json({ message: error.message }, { status: error.status });
     if (error.code === "WALLET_CHECKOUT_ERROR") return NextResponse.json({ message: error.message }, { status: error.status || 409 });
     return NextResponse.json(
       { message: "خطای داخلی سرور" },

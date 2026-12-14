@@ -28,7 +28,7 @@
 import connectToDB from "base/configs/db";
 import "base/models/registerModels";
 import Order from "base/models/Order";
-import { manualOrderDeliveryStatuses } from "@/lib/manualTracking";
+import { manualOrderDeliveryStatuses, markLinesDelivered } from "@/lib/manualTracking";
 import {
   connectWarehouseDB,
   getItemTrackingModel,
@@ -52,6 +52,45 @@ export function decideAutoFulfillment(currentStatus, trackingStatuses) {
   return currentStatus === "DELIVERED" ? "PROCESSING" : null;
 }
 
+async function loadOrderTracking(order) {
+  const id = String(order._id);
+  const conn = await connectWarehouseDB();
+  const ItemTracking = getItemTrackingModel(conn);
+  const UsedItemTracking = getUsedItemTrackingModel(conn);
+
+  // همان منطق تطبیقِ صفحه‌ی tracking سفارش: بارکدهای معمولی با tenadorOrderId؛
+  // دست دوم‌ها با tenadorOrderId یا usedProductRef (سازگار با داده‌های قدیمی)
+  const usedProductIds = (order.items || [])
+    .filter((it) => it.itemType === "used_product" && it.usedProduct)
+    .map((it) => (it.usedProduct._id || it.usedProduct).toString());
+
+  const usedFilter =
+    usedProductIds.length > 0
+      ? { $or: [{ tenadorOrderId: id }, { usedProductRef: { $in: usedProductIds } }] }
+      : { tenadorOrderId: id };
+
+  const [items, usedItems] = await Promise.all([
+    ItemTracking.find({ tenadorOrderId: id }).select("status productRef variantRef orderItemIndex flowNodeId barcode trackingId").lean(),
+    UsedItemTracking.find(usedFilter).select("status usedProductRef").lean(),
+  ]);
+
+  if (order.manualTrackingEnabled && usedProductIds.length) {
+    await Order.populate(order, { path: "items.usedProduct", select: "warehouseTrackingId assignedBarcode assignedTrackingCode" });
+  }
+  return { items, usedItems };
+}
+
+export async function deliverOrderLines(order, adminId, at) {
+  const snapshot = order.toObject();
+  snapshot.manualTrackingEnabled = true;
+  const { items, usedItems } = await loadOrderTracking(snapshot);
+  markLinesDelivered(order, snapshot, items, usedItems, adminId, at);
+  if (order.fulfillmentStatus !== "DELIVERED") {
+    order.deliveredAt = at;
+    order.reviewFollowUpSentAt = null;
+  }
+}
+
 /**
  * بازمحاسبه و اعمال وضعیت سفارش از روی بارکدهای انبار.
  * @returns {Promise<string|null>} وضعیت جدید اگر تغییری اعمال شد، وگرنه null
@@ -63,34 +102,11 @@ export async function syncOrderFulfillmentFromTracking(orderId) {
 
     await connectToDB();
     const order = await Order.findById(id)
-      .select("fulfillmentStatus manualTrackingEnabled updatedAt items.itemType items.usedProduct items.product items.variant items.quantity items.manualTracking items.flowSelections.nodeType items.flowSelections.selectedProduct items.flowSelections.nodeId items.flowSelections.manualTracking")
+      .select("fulfillmentStatus manualTrackingEnabled updatedAt items.itemType items.usedProduct items.product items.variant items.quantity items.manualDeliveredTrackingIds items.manualTracking items.flowSelections.nodeType items.flowSelections.selectedProduct items.flowSelections.nodeId items.flowSelections.manualTracking items.flowSelections.manualDeliveredTrackingIds")
       .lean();
     if (!order || order.fulfillmentStatus === "CANCELED") return null;
 
-    const conn = await connectWarehouseDB();
-    const ItemTracking = getItemTrackingModel(conn);
-    const UsedItemTracking = getUsedItemTrackingModel(conn);
-
-    // همان منطق تطبیقِ صفحه‌ی tracking سفارش: بارکدهای معمولی با tenadorOrderId؛
-    // دست دوم‌ها با tenadorOrderId یا usedProductRef (سازگار با داده‌های قدیمی)
-    const usedProductIds = (order.items || [])
-      .filter((it) => it.itemType === "used_product" && it.usedProduct)
-      .map((it) => (it.usedProduct._id || it.usedProduct).toString());
-
-    const usedFilter =
-      usedProductIds.length > 0
-        ? { $or: [{ tenadorOrderId: id }, { usedProductRef: { $in: usedProductIds } }] }
-        : { tenadorOrderId: id };
-
-    const [items, usedItems] = await Promise.all([
-      ItemTracking.find({ tenadorOrderId: id }).select("status productRef variantRef orderItemIndex flowNodeId barcode trackingId").lean(),
-      UsedItemTracking.find(usedFilter).select("status usedProductRef").lean(),
-    ]);
-
-    if (order.manualTrackingEnabled && usedProductIds.length) {
-      await Order.populate(order, { path: "items.usedProduct", select: "warehouseTrackingId assignedBarcode assignedTrackingCode" });
-    }
-
+    const { items, usedItems } = await loadOrderTracking(order);
     const statuses = order.manualTrackingEnabled
       ? manualOrderDeliveryStatuses(order, items, usedItems)
       : [...items, ...usedItems].map((t) => t.status);
