@@ -16,6 +16,10 @@ import {
   getCategorySportIds,
   isSharedCategory,
 } from "base/utils/categorySportVisibility";
+import SeoPage from "base/models/SeoPage";
+import { getSeoSetting } from "base/services/seo.service";
+import { normalizeSeoPath } from "@/lib/seo/seoFields";
+import { SITEMAP_SETTING_KEY, filterSitemapEntries, normalizeSitemapSettings } from "@/lib/seo/sitemapSettings";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://tenador.com").replace(/\/+$/, "");
 
@@ -332,20 +336,47 @@ export default async function sitemap() {
       ),
     );
 
-  return [
-    ...staticUrls,
-    ...sportUrls,
-    ...categoryUrls,
-    ...brandUrls,
-    ...sportBrandUrls,
-    ...categoryBrandUrls,
-    ...serieUrls,
-    ...limitedEditionUrls,
-    ...productUrls,
-    ...collectionUrls,
-    ...usedProductUrls,
-    ...usedCategoryUrls,
-    ...articleCategoryUrls,
-    ...articleUrls,
-  ];
+  // پنل سئو: نوع‌های خاموش، آدرس‌های حذف‌شده، و صفحه‌هایی که کانونیکالشان جای دیگری است.
+  const [settings, canonicalElsewhere] = await Promise.all([
+    getSeoSetting(SITEMAP_SETTING_KEY).then(normalizeSitemapSettings),
+    canonicalElsewherePaths(articleContent),
+  ]);
+
+  return filterSitemapEntries({
+    static: staticUrls,
+    sport: sportUrls,
+    category: categoryUrls,
+    brand: brandUrls,
+    sportBrand: sportBrandUrls,
+    categoryBrand: categoryBrandUrls,
+    serie: serieUrls,
+    limitedEdition: limitedEditionUrls,
+    product: productUrls,
+    collection: collectionUrls,
+    usedProduct: usedProductUrls,
+    usedCategory: usedCategoryUrls,
+    articleCategory: articleCategoryUrls,
+    article: articleUrls,
+  }, settings, { canonicalElsewhere });
+}
+
+/** مسیرهایی که کانونیکالِ سفارشیِ آن‌ها به آدرسِ دیگری اشاره می‌کند (پنل سئو یا فیلدِ سئوی مقاله). */
+async function canonicalElsewherePaths(articleContent) {
+  const paths = new Set();
+  const add = (path, canonical) => {
+    const own = normalizeSeoPath(path);
+    const target = normalizeSeoPath(canonical);
+    if (own && canonical && target !== own) paths.add(own);
+  };
+  try {
+    const pages = await SeoPage.find({ canonical: { $nin: ["", null] } }).select("path canonical").lean();
+    for (const page of pages) add(page.path, page.canonical);
+  } catch (err) {
+    console.error("sitemap: SEO canonical lookup failed", err);
+  }
+  for (const category of articleContent.categories) add(`/${category.slug}`, category.seo?.canonicalUrl);
+  for (const article of articleContent.articles) {
+    if (article.category?.slug) add(buildArticlePath(article.category.slug, article.slug), article.seo?.canonicalUrl);
+  }
+  return paths;
 }

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { DEFAULT_ROBOTS_TXT, validateRobotsTxt } from "../src/lib/seo/robotsTxt.js";
 
 // خروجیِ src/app/robots.js پیش از این تغییر (resolveRobots ِ خودِ Next)، با SITE_URL پیش‌فرض.
-const BEFORE = readFileSync(new URL("./fixtures/robots-before.txt", import.meta.url), "utf8");
+const BEFORE = readFileSync(new URL("./fixtures/robots-before.txt", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("the default is byte-identical to what robots.js served", () => {
   assert.equal(DEFAULT_ROBOTS_TXT, BEFORE);

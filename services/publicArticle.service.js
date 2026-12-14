@@ -194,11 +194,11 @@ export async function getPublicArticle(categorySlug, articleSlug) {
 export const getPublicArticleSitemap = unstable_cache(async () => {
   await connectToDB();
   const [categories, articles] = await Promise.all([
-    ArticleCategory.find({ status: "active", "seo.noIndex": { $ne: true } }).select("slug updatedAt").lean(),
-    Article.find({ ...publicArticleFilter(), "seo.noIndex": { $ne: true } }).select("slug category updatedAt publishedAt").populate("category", "slug status").lean(),
+    ArticleCategory.find({ status: "active", "seo.noIndex": { $ne: true } }).select("slug updatedAt seo.canonicalUrl").lean(),
+    Article.find({ ...publicArticleFilter(), "seo.noIndex": { $ne: true } }).select("slug category updatedAt publishedAt seo.canonicalUrl").populate("category", "slug status").lean(),
   ]);
   return serialise({ categories, articles: articles.filter((article) => article.category?.status === "active") });
-}, ["public-article-sitemap"], { revalidate: 3600, tags: ["articles"] });
+}, ["public-article-sitemap-v2"], { revalidate: 3600, tags: ["articles"] });
 
 export const getPublicArticleFeed = unstable_cache(async () => {
   await connectToDB();
