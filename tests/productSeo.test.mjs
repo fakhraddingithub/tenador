@@ -7,7 +7,7 @@ import { listingPage, listingCanonical, listingTitle } from '../src/lib/seo/list
 import { siteHref } from '../src/lib/siteHref.js';
 import { sanitizeRichText } from '../src/lib/sanitizeRichText.js';
 import { sanitizeArticleHtml } from '../src/lib/sanitizeArticleHtml.js';
-import robots from '../src/app/robots.js';
+import { DEFAULT_ROBOTS_RULE } from '../src/lib/seo/robotsTxt.js';
 const product = { name: 'Blade 98', slug: 'blade-98', basePrice: 100000, sku: 'internal-sku', sport: { slug: 'tennis', title: 'تنیس' }, category: { slug: 'racket', title: 'راکت' }, brand: { slug: 'wilson', title: 'ویلسون' }, serie: { slug: 'blade', title: 'بلید' } };
 test('metadata removes markup, preserves Persian and entity text, and falls back when empty', () => {
  assert.equal(productMetaText('<p>راکت &amp; توپ</p><p>ویلسون<br>۹۸</p><script>bad()</script>'), 'راکت & توپ ویلسون ۹۸');
@@ -37,7 +37,7 @@ test('pagination rejects invalid numbers and canonicalizes each real page', () =
  assert.equal(listingTitle('راکت تنیس', 'foo'), 'راکت تنیس');
 });
 test('robots permits only page-only query URLs while keeping parameter combinations blocked', () => {
- const rule = robots().rules[0];
+ const rule = DEFAULT_ROBOTS_RULE;
  const match = (pattern, url) => new RegExp('^' + pattern.split('*').map(s => s.replace(/[.+?^{}()|[\]\\]/g,'\\$&')).join('.*')).test(url);
  const allowed = url => { const entries = [...rule.allow.map(p => [p,true]), ...rule.disallow.map(p => [p,false])].filter(([p]) => match(p,url)).sort((a,b) => b[0].replace(/\*/g,'').length-a[0].replace(/\*/g,'').length || Number(b[1])-Number(a[1]));return entries[0]?.[1] ?? true; };
  assert.equal(allowed('/tennis/racket?page=2'), true);

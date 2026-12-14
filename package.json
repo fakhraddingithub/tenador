@@ -123,7 +123,8 @@
     "test:seo-fields": "node --test tests/seoFields.test.mjs",
     "test:seo-storage": "node --test --test-timeout=180000 tests/seoStorage.test.mjs",
     "test:seo-resolver": "node --test --test-timeout=180000 tests/seoPageResolver.test.mjs",
-    "test:seo-output": "node --test tests/seoPageOutput.test.mjs"
+    "test:seo-output": "node --test tests/seoPageOutput.test.mjs",
+    "test:seo-robots": "node --test tests/robotsTxt.test.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

@@ -93,3 +93,45 @@ export async function listSeoPages({ q = "", kind = "", page = 1, limit = 50 } =
   ]);
   return { items: items.map((item) => ({ ...toOverrides(item), introBlocks: undefined, imageAlts: undefined })), total };
 }
+
+// ─── تنظیماتِ سراسریِ سئو (robots.txt، sitemap) — SiteSetting با همان تگِ seo ───
+const readSetting = unstable_cache(
+  async (key) => {
+    await connectToDB();
+    const SiteSetting = (await import("base/models/SiteSetting")).default;
+    const setting = await SiteSetting.findOne({ key }).lean();
+    return setting ? { value: setting.value ?? null, updatedAt: setting.updatedAt ? new Date(setting.updatedAt).toISOString() : null } : null;
+  },
+  ["seo-setting"],
+  { revalidate: 3600, tags: [SEO_CACHE_TAG] },
+);
+
+/** مقدارِ ذخیره‌شده یا null. خطای دیتابیس → null (صفحه با پیش‌فرض سرو می‌شود). */
+export async function getSeoSetting(key) {
+  try {
+    return (await readSetting(key))?.value ?? null;
+  } catch (err) {
+    console.error("getSeoSetting error:", err);
+    return null;
+  }
+}
+
+/** برای پنل: بدونِ کش، همراهِ updatedAt (برای ۴۰۹ ِ ویرایشِ هم‌زمان). */
+export async function readSeoSettingFresh(key) {
+  await connectToDB();
+  const SiteSetting = (await import("base/models/SiteSetting")).default;
+  const setting = await SiteSetting.findOne({ key }).lean();
+  return { value: setting?.value ?? null, updatedAt: setting?.updatedAt ? new Date(setting.updatedAt).toISOString() : null };
+}
+
+/** value: null یعنی «بازگشت به پیش‌فرض» (سند حذف می‌شود). */
+export async function saveSeoSetting(key, value) {
+  await connectToDB();
+  const SiteSetting = (await import("base/models/SiteSetting")).default;
+  if (value === null) {
+    await SiteSetting.deleteOne({ key });
+    return { value: null, updatedAt: null };
+  }
+  const doc = await SiteSetting.findOneAndUpdate({ key }, { $set: { value } }, { upsert: true, new: true }).lean();
+  return { value: doc.value, updatedAt: new Date(doc.updatedAt).toISOString() };
+}
