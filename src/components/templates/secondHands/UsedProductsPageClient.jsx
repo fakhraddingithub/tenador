@@ -33,6 +33,9 @@ export default function UsedProductsPageClient({
   heroTitle = 'دست دوم',
   heroSubtitle = 'تجهیزات ورزشی کارکرده با کارت سلامت معتبر — با اطمینان بخر',
   belowHero = null,
+  // پنل سئو: متنِ معرفی زیرِ فهرست، و alt ِ تصویرِ هدر (undefined = alt فعلی).
+  belowContent = null,
+  heroAlt = undefined,
 }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters]       = useState(DEFAULT_FILTERS);
@@ -139,7 +142,7 @@ export default function UsedProductsPageClient({
         <ResponsiveImage
           fetchPriority="high"
           src={headerImage || "/images/used-products-hero.jpg"}
-          alt="بازار دست دوم"
+          alt={heroAlt ?? "بازار دست دوم"}
           className="w-full h-full object-cover scale-105"
           onError={e => { e.target.style.display = 'none'; }}
         />
@@ -233,6 +236,8 @@ export default function UsedProductsPageClient({
           )}
         </main>
       </div>
+
+      {belowContent}
 
       {/* ─── QuickView Modal ─── */}
       <UsedQuickViewModal

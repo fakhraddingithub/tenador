@@ -8,6 +8,10 @@ import EventThemeWrapper from "@/components/features/events/EventThemeWrapper";
 import EventCountdown from "@/components/features/events/EventCountdown";
 import EventCardOverlay from "@/components/features/events/EventCardOverlay";
 import SportPageClient from "@/components/templates/sports/SportPageClient";
+import { applySeoOverrides } from "@/lib/seo/seoFields";
+import { entitySeoKey } from "@/lib/seo/seoKeys";
+import { getPageSeo, seoH1, seoImageAlt } from "@/lib/seo/pageSeo";
+import SeoIntro from "@/components/seo/SeoIntro";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://tenador.com").replace(/\/+$/, "");
 
@@ -33,9 +37,12 @@ export async function generateMetadata({ params, searchParams }) {
 
   if (!event) return {};
 
-  const title = event.seo?.title || event.name;
+  // عنوان/توضیحاتِ سئو همان فیلدهای فرمِ کالکشن‌اند (پنل سئو همان‌ها را می‌نویسد)؛
+  // بقیه‌ی فیلدهای پنل (کانونیکال، H1، …) در SeoPage. قاعده همان applySeoOverrides است.
+  const panel = await getPageSeo(entitySeoKey("collection", event));
+  const seo = { ...panel, title: event.seo?.title, description: event.seo?.description };
+  const title = event.name;
   const description =
-    event.seo?.description ||
     event.shortDescription ||
     event.description ||
     `مشاهده و خرید محصولات منتخب کالکشن ${event.name} با بررسی قیمت، مشخصات و موجودی در تنادور.`;
@@ -43,7 +50,7 @@ export async function generateMetadata({ params, searchParams }) {
   const canonical = `${SITE_URL}/collection/${event.slug}`;
 
   const listPage = (await searchParams)?.page;
-  return {
+  const metadata = applySeoOverrides({
     title: listingTitle(title, listPage),
     description,
     keywords: event.seo?.keywords || [],
@@ -63,6 +70,21 @@ export async function generateMetadata({ params, searchParams }) {
       title: event.social?.twitterTitle || title,
       description: event.social?.twitterDescription || description,
       images: ogImage ? [ogImage] : [],
+    },
+  }, seo, { page: listPage });
+  // متنِ اختصاصیِ شبکه‌های اجتماعی (فرمِ کالکشن) مثلِ قبل بر عنوان/توضیحات مقدم است.
+  const social = event.social || {};
+  return {
+    ...metadata,
+    openGraph: {
+      ...metadata.openGraph,
+      ...(social.ogTitle && { title: social.ogTitle }),
+      ...(social.ogDescription && { description: social.ogDescription }),
+    },
+    twitter: {
+      ...metadata.twitter,
+      ...(social.twitterTitle && { title: social.twitterTitle }),
+      ...(social.twitterDescription && { description: social.twitterDescription }),
     },
   };
 }
@@ -84,9 +106,10 @@ export default async function EventPage({ params, searchParams }) {
   // Resolve + price products server-side (resolver attaches Toman prices), plus
   // the exchange rate for the shared ProductCard's local fallback. Not separately
   // cached — this page is ISR (revalidate = 300) so the whole output is cached.
-  const [products, rate] = await Promise.all([
+  const [products, rate, seo] = await Promise.all([
     resolveEventProducts(serialized.productSelection),
     getCachedRate(),
+    getPageSeo(entitySeoKey("collection", serialized)),
   ]);
   if (page > 1 && (page - 1) * 20 >= products.length) notFound();
 
@@ -174,7 +197,9 @@ export default async function EventPage({ params, searchParams }) {
         products={products}
         rate={rate}
         series={[]}
-        titleOverride={serialized.name}
+        titleOverride={seoH1(seo, serialized.name)}
+        heroAlt={seoImageAlt(seo, pageInfo.headImage)}
+        belowContent={<SeoIntro blocks={seo?.introBlocks} />}
         cardOverlay={cardOverlay}
         campaignBadge={campaignBadge}
         headerExtra={

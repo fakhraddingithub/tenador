@@ -66,7 +66,7 @@ test("سرویسِ عمومی همیشه { top, bottom } می‌دهد", async (
   // هر دو بخش با *همان* تابع رندر می‌شوند، پس نسخه‌ی دومی وجود ندارد.
   const page = await read("../src/app/(Site)/(sports)/[sportSlug]/[...slug]/page.jsx");
   assert.match(page, /buildMiniArticleSection\(article\?\.top, label\),\s*\r?\n\s*buildMiniArticleSection\(article\?\.bottom, label\),/);
-  assert.equal((page.match(/belowContent=\{miniArticle\.bottom\}/g) || []).length, 3, "هر سه نما باید بخشِ پایینی را بگیرند");
+  assert.equal((page.match(/belowContent=\{<>\{miniArticle\.bottom\}\{seoIntro\}<\/>\}/g) || []).length, 3, "هر سه نما باید بخشِ پایینی را بگیرند");
 });
 
 test("هر سه نمای فهرست اسلاتِ پایینِ صفحه دارند", async () => {

@@ -21,7 +21,10 @@ export default function SectionRenderer({
   sections = [],
   accent = "#aa4725",
   enableLightbox = false,
+  // پنل سئو: متنِ H1 ِ صفحه — فقط روی اولین هیرو (همان H1 ِ صفحه).
+  h1Override = "",
 }) {
+  const firstHero = sections.findIndex((block) => block?.type === "hero");
   return (
     <>
       {sections.map((block, i) => {
@@ -32,7 +35,8 @@ export default function SectionRenderer({
               <SportHero
                 key={key}
                 image={block.image}
-                title={block.title}
+                title={(i === firstHero && h1Override) || block.title}
+                alt={block.title}
               />
             );
           case "richtext":

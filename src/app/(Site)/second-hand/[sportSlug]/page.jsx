@@ -11,6 +11,9 @@ import { getCachedRate, eurToToman } from "@/lib/Exchangerate";
 import TaxonomyBreadcrumbs from "@/components/seo/TaxonomyBreadcrumbs";
 import { filterAttributesByAudience } from "base/utils/targetAudience";
 import { PUBLIC_ATTRIBUTES, PUBLIC_VARIANT_ATTRIBUTES } from "@/lib/publicProductFields";
+import { applySeoOverrides } from "@/lib/seo/seoFields";
+import { entitySeoKey } from "@/lib/seo/seoKeys";
+import { getPageSeo } from "@/lib/seo/pageSeo";
 
 // ⚠️ اسلاگ‌های فارسی با هدر x-next-cache-tags ناسازگارند (باگ Next: کاراکتر
 // غیر-ASCII در هدر → ERR_INVALID_CHAR → خطای ۵۰۰). داینامیک رندر می‌شود تا هدر
@@ -56,7 +59,8 @@ export async function generateMetadata({ params }) {
     ? rawImage.startsWith("http") ? rawImage : `${SITE_URL}${rawImage}`
     : null;
 
-  return {
+  const seo = item ? await getPageSeo(entitySeoKey("usedProduct", item)) : null;
+  return applySeoOverrides({
     title: name,
     description,
     metadataBase: new URL(SITE_URL),
@@ -82,7 +86,7 @@ export async function generateMetadata({ params }) {
       description,
       ...(imageUrl && { images: [imageUrl] }),
     },
-  };
+  }, seo);
 }
 
 export default async function UsedProductPage({ params }) {
@@ -146,7 +150,9 @@ export default async function UsedProductPage({ params }) {
       )
     : null;
 
+  const seo = await getPageSeo(entitySeoKey("usedProduct", raw));
   const product = {
+    pageSeo:      { h1: seo?.h1 || "", imageAlts: seo?.imageAlts || [] },
     _id:          raw._id.toString(),
     name:         raw.name,
     price:        priceInToman,

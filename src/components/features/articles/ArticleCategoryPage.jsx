@@ -13,7 +13,7 @@ export default function ArticleCategoryPage({ category, articles }) {
         <div className="container relative mx-auto px-4 py-12 md:px-12 md:py-20 lg:px-16 xl:px-20">
           <nav className="mb-6 flex items-center gap-2 text-xs text-gray-500" aria-label="مسیر صفحه"><Link href="/" aria-label="خانه"><FiHome /></Link><FiChevronLeft aria-hidden="true" /><span>{category.name}</span></nav>
           <span className="mb-4 block text-sm font-bold text-[var(--color-primary)]">مجله تنادور</span>
-          <h1 className="max-w-4xl text-3xl font-black leading-tight text-gray-900 md:text-5xl">{category.name}</h1>
+          <h1 className="max-w-4xl text-3xl font-black leading-tight text-gray-900 md:text-5xl">{category.seo?.h1 || category.name}</h1>
           {category.description ? <p className="mt-5 max-w-3xl text-base leading-8 text-gray-600 md:text-lg">{category.description}</p> : null}
         </div>
       </header>

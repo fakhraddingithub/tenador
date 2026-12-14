@@ -422,10 +422,10 @@ function videoEmbed(url) {
  * عرضِ صفحه را می‌گیرد. فاصله‌ی نوارِ بالا را خودِ Navbar با اسپیسرِ سراسری‌اش
  * می‌گذارد (h-[64px] lg:h-[75px])، پس اینجا هیچ فاصله‌ی دستی‌ای لازم نیست.
  */
-export function ArticleHeaderBlock({ block }) {
+export function ArticleHeaderBlock({ block, headingTag = "h1" }) {
   const data = block?.data || {};
   if (!data.url && !data.title) return null;
-  return <SportHero image={data.url} title={data.title} alt={data.title} />;
+  return <SportHero image={data.url} title={data.title} alt={data.title} headingTag={headingTag} />;
 }
 
 export default function ArticleBlockRenderer({ blocks = [], entities, preview = false, interactive = false }) {
@@ -472,9 +472,11 @@ export default function ArticleBlockRenderer({ blocks = [], entities, preview = 
     if (block.type === "header") {
       // SportHero منبعِ یگانه است: ارتفاع، گرادیان، برشِ تصویر، تایپوگرافیِ h1 و
       // خطِ زیرِ آن همه از همان‌جا می‌آید. نبودنِ تصویر را هم خودش fallback دارد.
+      // درونِ جریانِ بلوک‌ها (مینی‌مقاله، متنِ معرفی، پیش‌نمایش) صفحه H1 ِ خودش را
+      // دارد، پس عنوان همان ظاهر را با <p> می‌گیرد تا H1 ِ دوم ساخته نشود.
       if (!data.url && !data.title) return null;
       return <div key={block.id} className={blockSection} style={v.spacing || undefined}>
-        <SportHero image={data.url} title={data.title} alt={data.title} />
+        <SportHero image={data.url} title={data.title} alt={data.title} headingTag="p" />
       </div>;
     }
     if (block.type === "heading") {

@@ -83,16 +83,23 @@ async function resolveUsedProduct(slug) {
   });
 }
 
+async function usedHeaderImage() {
+  const SiteSetting = (await import("base/models/SiteSetting")).default;
+  const setting = await SiteSetting.findOne({ key: "secondhand_header_image" }).select("value").lean();
+  return setting?.value || "/images/used-products-hero.jpg";
+}
+
 async function resolveUsedListing(sportSlug, categorySlug) {
   const [{ default: Sport }, { default: Category }, { buildCategorySportMatch }] = await Promise.all([
     import("base/models/Sport"), import("base/models/Category"), import("base/utils/categorySportVisibility"),
   ]);
   const sport = await Sport.findOne({ slug: sportSlug }).select("_id slug title").lean();
   if (!sport) return null;
-  const category = await Category.findOne({ slug: categorySlug, ...buildCategorySportMatch(sport._id) }).select("_id slug title image").lean();
+  const category = await Category.findOne({ slug: categorySlug, ...buildCategorySportMatch(sport._id) }).select("_id slug title").lean();
   if (!category) return null;
+  // هدرِ همه‌ی صفحه‌های دست دوم یک تصویرِ سراسری است (SiteSetting)، نه تصویرِ دسته.
   const images = [];
-  pushImage(images, category.image, "تصویر هدر");
+  pushImage(images, await usedHeaderImage(), "تصویر هدر");
   return page({
     key: usedListingSeoKey(sport, category), kind: "usedSportCategory",
     path: `/second-hand/${sport.slug}/${category.slug}`, label: `${label(category)} ${label(sport)} دست دوم`, images, hasIntro: true,
@@ -101,12 +108,15 @@ async function resolveUsedListing(sportSlug, categorySlug) {
 
 async function resolveCollection(slug) {
   const Event = (await import("base/models/Event")).default;
-  const event = await Event.findOne({ slug, status: "active" }).select("_id name slug").lean();
+  const event = await Event.findOne({ slug, status: "active" }).select("_id name slug visualIdentity").lean();
   if (!event) return null;
+  const vi = event.visualIdentity || {};
+  const images = [];
+  pushImage(images, vi.headerImage || vi.heroImage || vi.coverImage, "تصویر هدر");
   return page({
     key: entitySeoKey("collection", event._id), kind: "collection", path: `/collection/${event.slug}`, label: event.name,
     // عنوان و توضیحاتِ سئو همان فیلدهای فرمِ کالکشن‌اند (یک داده، دو فرم).
-    store: { type: "event", id: String(event._id) }, hasIntro: true,
+    store: { type: "event", id: String(event._id) }, images, hasIntro: true,
     editHref: `/p-admin/admin-events/campaigns/${event._id}`,
   });
 }
@@ -116,10 +126,10 @@ async function resolveAthlete(slug) {
   const athlete = await getAthleteBySlug(slug);
   if (!athlete || athlete.error) return null;
   const images = [];
-  pushImage(images, athlete.image, "تصویر اصلی");
+  pushImage(images, athlete.photo, "عکس پروفایل");
   return page({
     key: entitySeoKey("athlete", athlete._id), kind: "athlete", path: `/athletes/${athlete.slug}`,
-    label: athlete.name, images, editHref: `/p-admin/admin-athletes/edit/${athlete._id}`,
+    label: athlete.title || athlete.name, images, editHref: `/p-admin/admin-athletes/edit/${athlete._id}`,
   });
 }
 

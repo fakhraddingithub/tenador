@@ -20,6 +20,9 @@ import { getShowcaseAthletes } from "@/lib/athleteService";
 import { getTickerBrands } from "base/services/brandTicker.service";
 import { getHomeRolandGarrosBanner } from "base/services/homeRolandGarros.service";
 import { getHomeFeaturedArticles } from "base/services/publicArticle.service";
+import { applySeoOverrides } from "@/lib/seo/seoFields";
+import { pathSeoKey } from "@/lib/seo/seoKeys";
+import { getPageSeo, seoH1 } from "@/lib/seo/pageSeo";
 
 // ISR: داده‌ها با تگ‌های unstable_cache (products/banners/sports/...) کش می‌شوند و
 // بعد از هر تغییرِ ادمین از طریقِ revalidateContent باطل می‌شوند؛ پس نیازی به
@@ -28,8 +31,10 @@ export const revalidate = 3600;
 
 const HOME_HEADING = "فروشگاه آنلاین تجهیزات تنیس و پدل";
 
+const HOME_SEO_KEY = pathSeoKey("/");
+
 // title.template ِ layout روی page.js ِ همان سطح اعمال نمی‌شود، پس نامِ برند اینجا صریح است.
-export const metadata = {
+const HOME_METADATA = {
   title: `${HOME_HEADING} | تنادور`,
   description:
     "خرید آنلاین راکت، کفش، پوشاک و تجهیزات تخصصی تنیس و پدل از برندهای معتبر با ضمانت اصالت و ارسال سریع.",
@@ -42,6 +47,10 @@ export const metadata = {
     },
   },
 };
+
+export async function generateMetadata() {
+  return applySeoOverrides(HOME_METADATA, await getPageSeo(HOME_SEO_KEY));
+}
 
 export default async function Home() {
   // ۱. اتصال به دیتابیس
@@ -69,13 +78,14 @@ export default async function Home() {
       getHomeRolandGarrosBanner(),
       getHomeFeaturedArticles(),
     ]);
+  const seo = await getPageSeo(HOME_SEO_KEY);
   const { bestSellers, offers } = homeProducts;
 
   return (
     <>
-      {/* اسلایدرِ هیرو تیتر متنی ندارد؛ این H1 برای موتورهای جستجو و صفحه‌خوان است */}
-      <h1 className="sr-only">{HOME_HEADING}</h1>
       <Hero slides={JSON.parse(JSON.stringify(slides))} />
+      {/* اسلایدرِ هیرو تیتر متنی ندارد؛ H1 ِ قابل‌مشاهده‌ی صفحه همین نوارِ باریک است (متن از پنل سئو). */}
+      <h1 className="px-4 py-4 text-center text-lg font-bold text-[var(--color-text)] md:text-2xl">{seoH1(seo, HOME_HEADING)}</h1>
       <BannerSection />
       <SportsGrid categories={JSON.parse(JSON.stringify(sports))} />
       {/* بنرهای مقایسه و تطبیق — دسکتاپ کنار هم، موبایل زیر هم */}

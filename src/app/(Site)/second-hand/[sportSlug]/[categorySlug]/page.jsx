@@ -12,6 +12,10 @@ import { getFilterableAttributes } from "base/services/product.service";
 import { getCachedRate, eurToToman } from "@/lib/Exchangerate";
 import { buildCategorySportMatch } from "base/utils/categorySportVisibility";
 import { applyProductSportVisibility } from "base/services/categorySportVisibility.service";
+import { applySeoOverrides } from "@/lib/seo/seoFields";
+import { usedListingSeoKey } from "@/lib/seo/seoKeys";
+import { getPageSeo, seoH1, seoImageAlt } from "@/lib/seo/pageSeo";
+import SeoIntro from "@/components/seo/SeoIntro";
 
 export const revalidate = 3600;
 
@@ -91,7 +95,8 @@ export async function generateMetadata({ params }) {
       : `${SITE_URL}${rawImage}`
     : null;
 
-  return {
+  const seo = await getPageSeo(usedListingSeoKey(sport, category));
+  return applySeoOverrides({
     title,
     description,
     keywords,
@@ -126,7 +131,7 @@ export async function generateMetadata({ params }) {
       ...(imageUrl && { images: [imageUrl] }),
     },
     category: category.title,
-  };
+  }, seo);
 }
 
 export default async function UsedProductsByCategoryPage({ params }) {
@@ -239,6 +244,7 @@ export default async function UsedProductsByCategoryPage({ params }) {
     u ? (u.startsWith("http") ? u : `${SITE_URL}${u}`) : null;
   const pageUrl = `${SITE_URL}/second-hand/${sportSlug}/${categorySlug}`;
   const pageTitle = `${category.title} ${sport.title} دست دوم`;
+  const seo = await getPageSeo(usedListingSeoKey(sport, category));
 
   const itemListElement = products.slice(0, 30).map((p, i) => {
     const img = absUrl(p.images?.[0] || p.baseProduct?.mainImage);
@@ -316,7 +322,9 @@ export default async function UsedProductsByCategoryPage({ params }) {
         headerImage={headerImage}
         filterableAttributes={filterableAttributes}
         heroEyebrow="بازار"
-        heroTitle={pageTitle}
+        heroTitle={seoH1(seo, pageTitle)}
+        heroAlt={seoImageAlt(seo, headerImage || "/images/used-products-hero.jpg")}
+        belowContent={<SeoIntro blocks={seo?.introBlocks} />}
         heroSubtitle={`محصولات دست دوم ${category.title} با کارت سلامت معتبر — با اطمینان بخر`}
         belowHero={
           <TaxonomyBreadcrumbs

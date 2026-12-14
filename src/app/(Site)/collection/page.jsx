@@ -1,19 +1,28 @@
 import { getActiveEvents } from "base/services/event.service";
 import EventCard from "@/components/features/events/EventCard";
 import Link from "next/link";
+import { applySeoOverrides } from "@/lib/seo/seoFields";
+import { pathSeoKey } from "@/lib/seo/seoKeys";
+import { getPageSeo, seoH1 } from "@/lib/seo/pageSeo";
+import SeoIntro from "@/components/seo/SeoIntro";
 
 // رویدادها با تگ‌های events/limited-editions کش و در تغییرِ ادمین باطل می‌شوند؛
 // TTL زمان‌محور → ۱ساعت برای کاهشِ ISR Writes.
 export const revalidate = 3600;
 
-export const metadata = {
+const METADATA = {
   title: "کالکشن‌ها و کمپین‌های تنادور",
   description: "آخرین Collectionهای فروشگاه ورزشی تنادور — فروش ویژه، Collectionهای فصلی و تجربه‌های منحصر‌به‌فرد",
   alternates: { canonical: "/collection" },
 };
+const SEO_KEY = pathSeoKey("/collection");
+
+export async function generateMetadata() {
+  return applySeoOverrides(METADATA, await getPageSeo(SEO_KEY));
+}
 
 export default async function EventsPage() {
-  const events = await getActiveEvents();
+  const [events, seo] = await Promise.all([getActiveEvents(), getPageSeo(SEO_KEY)]);
 
   return (
     <main
@@ -41,7 +50,7 @@ export default async function EventsPage() {
             className="text-4xl md:text-6xl font-black text-white mb-4 leading-tight"
             style={{ fontFamily: "'Lalezar', 'Vazirmatn', sans-serif" }}
           >
-            Collection
+            {seoH1(seo, "Collection")}
           </h1>
           <p className="text-sm text-white/50 max-w-xl mx-auto leading-7">
             تجربه‌های خرید منحصربه‌فرد با هویت بصری مستقل — هر Collection دنیایی جداگانه است
@@ -72,6 +81,7 @@ export default async function EventsPage() {
           </div>
         )}
       </section>
+      <SeoIntro blocks={seo?.introBlocks} />
     </main>
   );
 }

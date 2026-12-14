@@ -14,6 +14,9 @@ import AthleteSection from "@/components/templates/athletes/AthleteSection";
 import AthleteInfo from "@/components/templates/athletes/AthleteInfo";
 import AthleteAchievements from "@/components/templates/athletes/AthleteAchievements";
 import AthleteSponsors from "@/components/templates/athletes/AthleteSponsors";
+import { applySeoOverrides } from "@/lib/seo/seoFields";
+import { entitySeoKey } from "@/lib/seo/seoKeys";
+import { getPageSeo, seoH1, seoImageAlt } from "@/lib/seo/pageSeo";
 
 export async function generateMetadata({ params }) {
   const { athleteSlug } = await params;
@@ -23,7 +26,7 @@ export async function generateMetadata({ params }) {
     return { title: "ورزشکار پیدا نشد" };
   }
 
-  return generateAthleteMetadata(athlete);
+  return applySeoOverrides(generateAthleteMetadata(athlete), await getPageSeo(entitySeoKey("athlete", athlete)));
 }
 
 export default async function AthletePage({ params }) {
@@ -34,9 +37,10 @@ export default async function AthletePage({ params }) {
   const athlete = await getAthleteBySlug(athleteSlug);
   if (!athlete || athlete.error) notFound();
 
-  const [{ products }, rate] = await Promise.all([
+  const [{ products }, rate, seo] = await Promise.all([
     getProductListingPage({ filter: { athlete: athlete._id } }),
     getCachedRate(),
+    getPageSeo(entitySeoKey("athlete", athlete)),
   ]);
 
   const personSchema = generateAthleteSchema(athlete);
@@ -57,7 +61,7 @@ export default async function AthletePage({ params }) {
         }}
       />
 
-      <AthleteHero athlete={athlete} />
+      <AthleteHero athlete={athlete} h1Override={seoH1(seo, "")} photoAlt={seoImageAlt(seo, athlete.photo)} />
 
       <div className="mx-auto max-w-7xl space-y-12 px-4 py-10 sm:space-y-16 sm:py-14">
         <AthleteInfo athlete={athlete} />

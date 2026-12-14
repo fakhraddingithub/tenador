@@ -1,4 +1,5 @@
 import { countArticleWords } from "@/lib/articleContent";
+import { applySeoOverrides } from "@/lib/seo/seoFields";
 import { flattenArticleBlocks } from "@/lib/articleBlockTypes";
 import { buildArticlePath } from "base/utils/articleSlug";
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://tenador.com").replace(/\/+$/, "");
@@ -12,13 +13,28 @@ function imageUrl(article) {
   return article?.seo?.ogImage || article?.cover?.url || article?.category?.cover?.url || "/images/og-cover.jpg";
 }
 
+// فیلدهای سئوی مقاله و دسته‌ی مقاله روی خودِ سند‌اند (فرمِ مقاله و پنل سئو یک داده‌اند).
+// قاعده‌ی عنوان/توضیحات/کانونیکال همان صفحه‌های دیگر است: applySeoOverrides — عنوانِ
+// سفارشی دقیقاً همان که نوشته شده، بدونِ «| تنادور».
+const panelSeo = (seo, canonical) => ({ title: seo?.title, description: seo?.description, canonical });
+
+/** og/twitter ِ اختصاصیِ مقاله (اگر نوشته شده) بر عنوان/توضیحاتِ عمومی مقدم است. */
+function withSocialOverrides(metadata, seo) {
+  const ogTitle = seo?.ogTitle?.trim();
+  const ogDescription = seo?.ogDescription?.trim();
+  if (!ogTitle && !ogDescription) return metadata;
+  const social = { ...(ogTitle && { title: ogTitle }), ...(ogDescription && { description: ogDescription }) };
+  return { ...metadata, openGraph: { ...metadata.openGraph, ...social }, twitter: { ...metadata.twitter, ...social } };
+}
+
 export function articleMetadata(article) {
-  const title = article.seo?.title || article.title;
-  const description = article.seo?.description || article.excerpt || article.category?.description || "";
+  const title = article.title;
+  const description = article.excerpt || article.category?.description || "";
   const canonical = absoluteArticleUrl(buildArticlePath(article.category.slug, article.slug));
+  const customCanonical = article.seo?.canonicalUrl?.trim() ? absoluteArticleUrl(article.seo.canonicalUrl.trim()) : "";
   const image = absoluteArticleUrl(imageUrl(article));
   const author = [article.author?.name, article.author?.lastName].filter(Boolean).join(" ") || "تنادور";
-  return {
+  return withSocialOverrides(applySeoOverrides({
     title,
     description,
     keywords: article.seo?.keywords || [],
@@ -27,8 +43,8 @@ export function articleMetadata(article) {
     authors: [{ name: author }],
     openGraph: {
       type: "article", locale: "fa_IR", siteName: "تنادور", url: canonical,
-      title: article.seo?.ogTitle || title,
-      description: article.seo?.ogDescription || description,
+      title,
+      description,
       images: [{ url: image, width: article.cover?.width || 1200, height: article.cover?.height || 630, alt: article.cover?.alt || title }],
       publishedTime: article.publishedAt || undefined,
       modifiedTime: article.updatedAt || undefined,
@@ -37,24 +53,25 @@ export function articleMetadata(article) {
     },
     twitter: {
       card: "summary_large_image",
-      title: article.seo?.ogTitle || title,
-      description: article.seo?.ogDescription || description,
+      title,
+      description,
       images: [image],
     },
-  };
+  }, panelSeo(article.seo, customCanonical)), article.seo);
 }
 
 export function articleCategoryMetadata(category) {
-  const title = category.seo?.title || category.name;
-  const description = category.seo?.description || category.description || `مقالات ${category.name} تنادور`;
-  const canonical = absoluteArticleUrl(category.seo?.canonicalUrl || category.slug);
+  const title = category.name;
+  const description = category.description || `مقالات ${category.name} تنادور`;
+  const canonical = absoluteArticleUrl(category.slug);
+  const customCanonical = category.seo?.canonicalUrl?.trim() ? absoluteArticleUrl(category.seo.canonicalUrl.trim()) : "";
   const image = absoluteArticleUrl(category.seo?.ogImage || category.cover?.url || "/images/og-cover.jpg");
-  return {
+  return withSocialOverrides(applySeoOverrides({
     title, description, keywords: category.seo?.keywords || [], alternates: { canonical },
     robots: { index: !category.seo?.noIndex, follow: !category.seo?.noIndex },
-    openGraph: { type: "website", locale: "fa_IR", siteName: "تنادور", url: canonical, title: category.seo?.ogTitle || title, description: category.seo?.ogDescription || description, images: [{ url: image, width: 1200, height: 630, alt: category.cover?.alt || title }] },
-    twitter: { card: "summary_large_image", title: category.seo?.ogTitle || title, description: category.seo?.ogDescription || description, images: [image] },
-  };
+    openGraph: { type: "website", locale: "fa_IR", siteName: "تنادور", url: canonical, title, description, images: [{ url: image, width: 1200, height: 630, alt: category.cover?.alt || title }] },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
+  }, panelSeo(category.seo, customCanonical)), category.seo);
 }
 
 export function articleSchemas(article, products = []) {

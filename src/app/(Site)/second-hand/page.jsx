@@ -7,6 +7,10 @@ import TaxonomyBreadcrumbs from "@/components/seo/TaxonomyBreadcrumbs";
 import UsedProductReviewsSection from "@/components/templates/secondHands/UsedProductReviewsSection";
 import { getApprovedUsedProductReviews } from "base/services/comment.service";
 import { isSharedCategory } from "base/utils/categorySportVisibility";
+import { applySeoOverrides } from "@/lib/seo/seoFields";
+import { pathSeoKey } from "@/lib/seo/seoKeys";
+import { getPageSeo, seoH1 } from "@/lib/seo/pageSeo";
+import SeoIntro from "@/components/seo/SeoIntro";
 
 // تغییراتِ ادمین از طریقِ revalidatePath("/second-hand", "layout") باطل می‌شوند؛
 // TTL زمان‌محور → ۱ساعت برای کاهشِ ISR Writes.
@@ -15,6 +19,7 @@ export const revalidate = 3600;
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://tenador.com").replace(/\/+$/, "");
 const PAGE_TITLE = "بازار دست دوم | فروش تجهیزات تنیس و پدل کارکرده";
 const PAGE_DESC = "خرید و فروش تجهیزات ورزشی دست دوم با کارت سلامت معتبر";
+const SEO_KEY = pathSeoKey("/second-hand");
 
 export async function generateMetadata() {
   await connectToDB();
@@ -24,7 +29,7 @@ export async function generateMetadata() {
     ? rawImage.startsWith("http") ? rawImage : `${SITE_URL}${rawImage}`
     : null;
 
-  return {
+  return applySeoOverrides({
     title: PAGE_TITLE,
     description: PAGE_DESC,
     metadataBase: new URL(SITE_URL),
@@ -46,7 +51,7 @@ export async function generateMetadata() {
       description: PAGE_DESC,
       ...(imageUrl && { images: [imageUrl] }),
     },
-  };
+  }, await getPageSeo(SEO_KEY));
 }
 
 export default async function UsedProductsPage() {
@@ -93,9 +98,10 @@ export default async function UsedProductsPage() {
   }
   const categories = Array.from(categoryMap.values());
 
-  const [headerSetting, reviews] = await Promise.all([
+  const [headerSetting, reviews, seo] = await Promise.all([
     SiteSetting.findOne({ key: "secondhand_header_image" }).lean(),
     getApprovedUsedProductReviews(12),
+    getPageSeo(SEO_KEY),
   ]);
   const headerImage = headerSetting?.value || null;
 
@@ -148,7 +154,7 @@ export default async function UsedProductsPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
       />
-      <SportHero image={headerImage} title="بازار دست دوم" alt="بازار دست دوم" />
+      <SportHero image={headerImage} title={seoH1(seo, "بازار دست دوم")} alt="بازار دست دوم" />
       <TaxonomyBreadcrumbs
         includeStructuredData={false}
         items={[
@@ -162,6 +168,7 @@ export default async function UsedProductsPage() {
       />
       <SecondHandCategoryGrid categories={categories} />
       <UsedProductReviewsSection reviews={reviews} />
+      <SeoIntro blocks={seo?.introBlocks} />
     </>
   );
 }

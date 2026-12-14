@@ -19,6 +19,10 @@ import TaxonomyBreadcrumbs from "@/components/seo/TaxonomyBreadcrumbs";
 import TaxonomyStructuredData from "@/components/seo/TaxonomyStructuredData";
 import { buildTaxonomyMetadata } from "@/lib/seo/taxonomySeo";
 import { BRAND_SECTIONS_PER_BATCH } from "base/utils/groupedProductPagination";
+import { applySeoOverrides } from "@/lib/seo/seoFields";
+import { taxonomySeoKey } from "@/lib/seo/seoKeys";
+import { getPageSeo, seoH1, seoImageAlt } from "@/lib/seo/pageSeo";
+import SeoIntro from "@/components/seo/SeoIntro";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://tenador.com").replace(/\/+$/, "");
 
@@ -162,7 +166,8 @@ export async function generateMetadata({ params, searchParams }) {
       : `${SITE_URL}${rawImage}`
     : null;
 
-  return {
+  const seo = await getPageSeo(taxonomySeoKey(filters));
+  return applySeoOverrides({
     title: listingTitle(title, listPage),
     description,
     metadataBase: new URL(SITE_URL),
@@ -184,7 +189,7 @@ export async function generateMetadata({ params, searchParams }) {
       description,
       ...(imageUrl && { images: [imageUrl] }),
     },
-  };
+  }, seo, { page: listPage });
 }
 
 export default async function SportDynamicSlugPage({ params, searchParams }) {
@@ -214,7 +219,9 @@ export default async function SportDynamicSlugPage({ params, searchParams }) {
   }
 
   const filters = ctx.filters;
-  const rate = await getCachedRate();
+  const [rate, seo] = await Promise.all([getCachedRate(), getPageSeo(taxonomySeoKey(filters))]);
+  const seoIntro = <SeoIntro blocks={seo?.introBlocks} />;
+  const seoHero = (info) => ({ h1Override: seoH1(seo, ""), heroAlt: seoImageAlt(seo, info.headImage || info.image) });
 
   // ─── صفحه‌ی برند: نمای گروه‌بندی‌شده بر اساس سری ریشه + infinite scroll ───
   if (isBrandPage(filters)) {
@@ -288,13 +295,14 @@ export default async function SportDynamicSlugPage({ params, searchParams }) {
           page={page}
           targetAudience={targetAudience}
           title={`تنادور – ${pageInfo.title || pageInfo.name || ""}`}
+          {...seoHero(pageInfo)}
           belowHero={
             <>
               <TaxonomyBreadcrumbs filters={viewFilters} />
               {miniArticle.top}
             </>
           }
-          belowContent={miniArticle.bottom}
+          belowContent={<>{miniArticle.bottom}{seoIntro}</>}
         />
       </>
     );
@@ -354,13 +362,14 @@ export default async function SportDynamicSlugPage({ params, searchParams }) {
           initialData={initialData}
           page={page}
           title={`تنادور – ${pageInfo.title || pageInfo.name || ""}`}
+          {...seoHero(pageInfo)}
           belowHero={
             <>
               <TaxonomyBreadcrumbs filters={filters} />
               {miniArticle.top}
             </>
           }
-          belowContent={miniArticle.bottom}
+          belowContent={<>{miniArticle.bottom}{seoIntro}</>}
         />
       </>
     );
@@ -428,13 +437,15 @@ export default async function SportDynamicSlugPage({ params, searchParams }) {
         seriesIndex={seriesIndex}
         page={page}
         title={`تنادور – ${pageInfo.title || pageInfo.name || ""}`}
+        titleOverride={seoH1(seo, null)}
+        heroAlt={seoImageAlt(seo, pageInfo.headImage || pageInfo.image)}
         belowHero={
           <>
             <TaxonomyBreadcrumbs filters={searchData.filters} />
             {miniArticle.top}
           </>
         }
-        belowContent={miniArticle.bottom}
+        belowContent={<>{miniArticle.bottom}{seoIntro}</>}
       />
     </>
   );

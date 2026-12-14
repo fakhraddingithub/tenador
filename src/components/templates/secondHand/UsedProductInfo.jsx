@@ -111,6 +111,7 @@ const UsedProductInfo = ({ product }) => {
       {/* نام محصول + لوگو برند (یک ردیف) و توضیح کوتاه در تمام عرض، زیر هر دو */}
       <ProductHeader
         name={name}
+        h1Override={product?.pageSeo?.h1}
         shortDescription={baseProduct.shortDescription}
         logo={
           baseProduct.brand?.logo ? (

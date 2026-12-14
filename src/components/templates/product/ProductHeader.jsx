@@ -1,7 +1,8 @@
 "use client";
 import { motion } from "framer-motion";
 
-const ProductHeader = ({ name, shortDescription, logo = null }) => {
+// h1Override: H1 ِ پنل سئو؛ خالی = نامِ محصول.
+const ProductHeader = ({ name, shortDescription, logo = null, h1Override = "" }) => {
   // تابع هوشمند برای جدا کردن فارسی از انگلیسی و پرانتزها
   const splitName = (text) => {
     if (!text) return { farsi: "", english: "" };
@@ -16,7 +17,7 @@ const ProductHeader = ({ name, shortDescription, logo = null }) => {
     return { farsi: text, english: "" };
   };
 
-  const { farsi, english } = splitName(name);
+  const { farsi, english } = splitName(h1Override || name);
 
   return (
     <div className="mb-6 sm:mb-8 md:mb-10 relative rtl text-right" dir="rtl">

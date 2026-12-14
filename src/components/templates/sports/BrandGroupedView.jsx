@@ -69,6 +69,9 @@ export default function BrandGroupedView({
   // تصمیم می‌گیرد چه چیزی آنجا برود، این نما فقط جایش را می‌داند.
   belowContent = null,
   targetAudience = null,
+  // پنل سئو: H1 و alt ِ تصویرِ هدر. خالی = متنِ فعلیِ صفحه.
+  h1Override = "",
+  heroAlt = undefined,
 }) {
   const cacheKey = buildBrandGroupedViewCacheKey({
     brandId,
@@ -568,13 +571,13 @@ export default function BrandGroupedView({
       <div className="relative h-[100px] md:h-[220px] w-full overflow-hidden">
         <img
           src={pageInfo.headImage || pageInfo.image || "/images/default-sport.jpg"}
-          alt={headTitle}
+          alt={heroAlt ?? headTitle}
           className="w-full h-full object-cover scale-105"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent z-10" />
         <div className="absolute inset-0 z-20 flex flex-col justify-center items-center text-center px-4">
           <h1 className="text-xl md:text-4xl font-bold text-white mb-4 drop-shadow-xl">
-            {headTitle}
+            {h1Override || headTitle}
           </h1>
           <div className="w-20 h-1 bg-[var(--color-primary)] rounded-full mb-4" />
         </div>

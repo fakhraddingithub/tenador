@@ -6,9 +6,12 @@ import { motion, AnimatePresence } from "framer-motion";
 import VerifiedBadge from "@/components/ui/VerifiedBadge";
 import GalleryImageViewer from "@/components/ui/GalleryImageViewer";
 import { PRODUCT_IMAGE_SIZES } from "@/lib/productImageSizing";
+import { seoAltFor } from "@/lib/seo/seoFields";
 
-const ProductGallery = ({ images = [], logo, verified = false, productName = "" }) => {
+// alts: تنظیماتِ پنل سئو ({url, alt, decorative}[])؛ تصویری که در آن نیست alt ِ فعلی را نگه می‌دارد.
+const ProductGallery = ({ images = [], logo, verified = false, productName = "", alts = [] }) => {
   const mainAlt = productName || "نمای محصول";
+  const altOf = (url, fallback) => seoAltFor(alts, url, fallback);
   const [activeIndex, setActiveIndex] = useState(0);
 
   const prevImagesRef = useRef(images);
@@ -62,7 +65,7 @@ const ProductGallery = ({ images = [], logo, verified = false, productName = "" 
             >
               <Image
                 src={images[activeIndex]}
-                alt={mainAlt}
+                alt={altOf(images[activeIndex], mainAlt)}
                 fill
                 sizes={PRODUCT_IMAGE_SIZES}
                 priority
@@ -75,7 +78,7 @@ const ProductGallery = ({ images = [], logo, verified = false, productName = "" 
           {/* لایهٔ تعاملی: تول‌تیپِ دنبال‌کنندهٔ ماوس + لایت‌باکسِ زوم */}
           <GalleryImageViewer
             src={images[activeIndex]}
-            alt={mainAlt}
+            alt={altOf(images[activeIndex], mainAlt)}
             images={images}
             index={activeIndex}
           />
@@ -101,7 +104,7 @@ const ProductGallery = ({ images = [], logo, verified = false, productName = "" 
             >
               <Image
                 src={image}
-                alt={`${mainAlt} - تصویر ${index + 1}`}
+                alt={altOf(image, `${mainAlt} - تصویر ${index + 1}`)}
                 sizes="80px"
                 loading={index < 4 ? "eager" : "lazy"}
                 fetchPriority="low"

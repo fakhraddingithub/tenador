@@ -39,6 +39,7 @@ export default function SportPageClient({
   // Optional slots — used by the themed Event page to reuse this exact layout.
   // All default to null/undefined so the Sport page renders byte-identically.
   titleOverride = null, // override the computed hero <h1>
+  heroAlt = undefined, // پنل سئو: alt ِ تصویرِ هدر؛ undefined = عنوانِ فعلی
   headerExtra = null, // node rendered under the title divider (e.g. countdown)
   belowHero = null, // node rendered right below the hero (e.g. description block)
   // مینی‌مقاله‌ی پایینِ صفحه. مثلِ belowHero فقط یک اسلات است: خودِ صفحه
@@ -371,7 +372,7 @@ export default function SportPageClient({
       <SportHero
         image={pageInfo.headImage || pageInfo.image}
         title={titleOverride || dynamicTitle}
-        alt={dynamicTitle}
+        alt={heroAlt ?? dynamicTitle}
         headerExtra={headerExtra}
       />
 

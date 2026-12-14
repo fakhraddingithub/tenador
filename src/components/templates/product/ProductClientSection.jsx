@@ -30,6 +30,7 @@ const ProductClientSection = ({ product }) => {
             images={galleryImages}
             logo={product?.brand?.icon}
             productName={product?.name}
+            alts={product?.pageSeo?.imageAlts}
           />
         </div>
       </div>

@@ -23,13 +23,13 @@ export default function PublicArticlePage({ article, relatedArticles = [], entit
   return (
     <article className="bg-[var(--color-background)] pb-20"><a href="#article-content" className="sr-only focus:not-sr-only focus:fixed focus:right-4 focus:top-4 focus:z-[100] focus:rounded focus:bg-white focus:p-3">{"\u067e\u0631\u0634 \u0628\u0647 \u0645\u062d\u062a\u0648\u0627\u06cc \u0645\u0642\u0627\u0644\u0647"}</a>
       {schemas.map((schema, index) => <script key={index} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} />)}
-      {header ? <ArticleHeaderBlock block={header} /> : null}
+      {header ? <ArticleHeaderBlock block={header} headingTag="p" /> : null}
       <header className="border-b border-black/5 bg-white">
         <div className="container mx-auto px-4 py-8 md:px-12 md:py-12 lg:px-16 xl:px-20">
           <nav className="mb-7 flex flex-wrap items-center gap-2 text-xs text-gray-500" aria-label="مسیر صفحه"><Link href="/" aria-label="خانه"><FiHome /></Link><FiChevronLeft aria-hidden="true" /><Link href={`/${article.category.slug}`} className="hover:text-[var(--color-primary)]">{article.category.name}</Link><FiChevronLeft aria-hidden="true" /><span className="max-w-48 truncate">{article.title}</span></nav>
           <div className="mx-auto max-w-5xl text-center">
             <Link href={`/${article.category.slug}`} className="inline-flex rounded-full bg-[color-mix(in_srgb,var(--color-primary)_10%,white)] px-4 py-2 text-xs font-bold text-[var(--color-primary)]">{article.category.name}</Link>
-            <h1 className="mt-5 text-3xl font-black leading-[1.55] text-gray-900 md:text-5xl">{article.title}</h1>
+            <h1 className="mt-5 text-3xl font-black leading-[1.55] text-gray-900 md:text-5xl">{article.seo?.h1 || article.title}</h1>
             {article.excerpt ? <p className="mx-auto mt-5 max-w-3xl text-base leading-8 text-gray-600 md:text-lg">{article.excerpt}</p> : null}
             <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-xs text-gray-500">
               <span className="flex items-center gap-2"><FiUser aria-hidden="true" />{authorName}</span>

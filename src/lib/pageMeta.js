@@ -4,7 +4,10 @@
  *   - عنوان: عنوانِ هیرو/سرتیترِ اصلیِ صفحه
  *   - توضیحات: اولین متنِ معنادار (زیرعنوانِ هیرو / متن / مقدمه)، کوتاه‌شده تا ~۱۶۰ نویسه
  *   - og:image: اولین تصویرِ موجود در بلوک‌های صفحه
+ * تنظیماتِ پنل سئو (seo) روی همین خروجی اعمال می‌شود؛ خالی = همین رفتار.
  */
+import { applySeoOverrides } from "@/lib/seo/seoFields";
+
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://tenador.com").replace(/\/+$/, "");
 
 function deriveTitle(sections, fallback) {
@@ -45,7 +48,7 @@ function truncate(text, max = 160) {
   return s.slice(0, max - 1).trimEnd() + "…";
 }
 
-export function buildPageMetadata(content, slug) {
+export function buildPageMetadata(content, slug, seo = null) {
   if (!content) return { title: "صفحه پیدا نشد" };
 
   const sections = content.sections || [];
@@ -54,7 +57,7 @@ export function buildPageMetadata(content, slug) {
   const ogImage = deriveImage(sections);
   const url = `${SITE_URL}/${slug}`;
 
-  return {
+  return applySeoOverrides({
     title,
     description,
     alternates: { canonical: url },
@@ -75,5 +78,5 @@ export function buildPageMetadata(content, slug) {
       description,
       ...(ogImage && { images: [ogImage] }),
     },
-  };
+  }, seo);
 }

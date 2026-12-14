@@ -27,7 +27,7 @@ export async function load(url, context, next) {
   if (url === "test:athlete-model") {
     return {
       format: "module", shortCircuit: true,
-      source: `import mongoose from ${JSON.stringify(MONGOOSE_URL)}; export default mongoose.models.Athlete || mongoose.model("Athlete", new mongoose.Schema({ name: String, slug: String, image: String }, { strict: false }));`,
+      source: `import mongoose from ${JSON.stringify(MONGOOSE_URL)}; export default mongoose.models.Athlete || mongoose.model("Athlete", new mongoose.Schema({ name: String, title: String, slug: String, photo: String }, { strict: false }));`,
     };
   }
   // Each suite imports the real schemas it seeds; the production registry also

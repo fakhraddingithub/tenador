@@ -10,6 +10,9 @@ import { generateProductMetadata } from "@/lib/seo/productSeo";
 import { generateBreadcrumbSchema } from "@/lib/seo/breadcrumbSchema";
 import { resolveSerieSportContent } from "@/lib/serieSportContent";
 import { notFound } from "next/navigation";
+import { applySeoOverrides } from "@/lib/seo/seoFields";
+import { entitySeoKey } from "@/lib/seo/seoKeys";
+import { getPageSeo, seoImageAlt } from "@/lib/seo/pageSeo";
 
 // ⚠️ اسلاگ‌های فارسی در URL با کش روتِ Next ناسازگارند: Next مسیرِ دیکدشده را
 // خام داخل هدر x-next-cache-tags می‌گذارد و کاراکتر غیر-ASCII باعث
@@ -32,7 +35,7 @@ export async function generateMetadata({ params }) {
     return { title: "محصول پیدا نشد" };
   }
 
-  return generateProductMetadata(product);
+  return applySeoOverrides(generateProductMetadata(product), await getPageSeo(entitySeoKey("product", product)));
 }
 
 export default async function ProductPage({ params }) {
@@ -44,6 +47,7 @@ export default async function ProductPage({ params }) {
 
   const { product: fetchProduct, rate, pricing, reviewsPromise, personalized } = await getProductPageData(productSlug);
   if (!fetchProduct || fetchProduct.error) notFound();
+  const seo = await getPageSeo(entitySeoKey("product", fetchProduct));
 
   // تبدیل قیمت پایه محصول
   const priceInToman = eurToToman(fetchProduct.basePrice, rate);
@@ -62,6 +66,8 @@ export default async function ProductPage({ params }) {
     finalPriceToman: pricing.finalPriceToman,
     displayPrice: JSON.parse(JSON.stringify(pricing)),
     variants: convertedVariants,
+    // فقط آنچه کلاینت لازم دارد (H1 و alt ها)؛ کلمه‌ی کلیدی هرگز به HTML نمی‌رسد.
+    pageSeo: { h1: seo?.h1 || "", imageAlts: seo?.imageAlts || [] },
   };
 
   const productHeaderImage =
@@ -101,7 +107,7 @@ export default async function ProductPage({ params }) {
           src={productHeaderImage}
           sizes="(max-width: 767px) 1px, 100vw"
           loading="lazy"
-          alt={productHeaderAlt}
+          alt={seoImageAlt(seo, productHeaderImage) ?? productHeaderAlt}
           className="w-full h-full object-cover scale-105"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent z-10" />

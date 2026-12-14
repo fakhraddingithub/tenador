@@ -441,7 +441,8 @@ test("پیش‌نمایش رنگِ سایت را نشان می‌دهد، نه �
 test("هدر از همان SportHero سایت می‌آید، نه یک کپیِ شبیه", async () => {
   const renderer = await read("../src/components/features/articles/ArticleBlockRenderer.jsx");
   assert.match(renderer, /import SportHero from "@\/components\/templates\/sports\/SportHero"/);
-  assert.match(renderer, /<SportHero image=\{data\.url\} title=\{data\.title\} alt=\{data\.title\} \/>/);
+  // درونِ جریانِ بلوک‌ها عنوان <p> است (صفحه H1 ِ خودش را دارد) — همان SportHero، همان ظاهر.
+  assert.match(renderer, /<SportHero image=\{data\.url\} title=\{data\.title\} alt=\{data\.title\} headingTag="p" \/>/);
   // هیچ اندازه\u200cای دوباره اینجا نوشته نشده باشد: ارتفاع، گرادیان و تایپوگرافی
   // فقط از خودِ کامپوننت بیاید، وگرنه روزی از هدرِ سایت دور می\u200cافتد.
   const branch = renderer.slice(renderer.indexOf('block.type === "header"'), renderer.indexOf('block.type === "heading"'));
@@ -588,7 +589,7 @@ test("هدرِ تمام‌عرض هیچ ظرفی ندارد و فاصله‌ی �
   const renderer = await read("../src/components/features/articles/ArticleBlockRenderer.jsx");
   const fn = renderer.slice(renderer.indexOf("export function ArticleHeaderBlock"), renderer.indexOf("export default function ArticleBlockRenderer"));
   // بدونِ container/blockSection: عرضِ SportHero یعنی تمامِ عرضِ صفحه.
-  assert.match(fn, /return <SportHero image=\{data\.url\} title=\{data\.title\} alt=\{data\.title\} \/>;/);
+  assert.match(fn, /return <SportHero image=\{data\.url\} title=\{data\.title\} alt=\{data\.title\} headingTag=\{headingTag\} \/>;/);
   for (const wrapper of ["blockSection", "container", "max-w-"]) assert.ok(!fn.includes(wrapper), wrapper);
   // فاصله‌ی نوارِ بالا سراسری است و اینجا تکرار نمی‌شود.
   const navbar = await read("../src/components/features/navbar/Navbar.js");

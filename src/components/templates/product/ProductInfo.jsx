@@ -207,6 +207,7 @@ const ProductInfo = ({ product, selectedVariant, onVariantChange, onSelectionCha
       {/* Name + brand logo (یک ردیف) و توضیح کوتاه در تمام عرض، زیر هر دو */}
       <ProductHeader
         name={product.name}
+        h1Override={product.pageSeo?.h1}
         shortDescription={product.shortDescription}
         logo={
           product.brand?.logo ? (

@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { getPageContent } from "base/services/pageContent.service";
 import { buildPageMetadata } from "@/lib/pageMeta";
+import { pathSeoKey } from "@/lib/seo/seoKeys";
+import { getPageSeo } from "@/lib/seo/pageSeo";
 import CmsPageBody from "@/components/pages/CmsPageBody";
 
 const SLUG = "payment";
@@ -9,11 +11,11 @@ export const revalidate = 86400;
 
 export async function generateMetadata() {
   const content = await getPageContent(SLUG);
-  return buildPageMetadata(content, SLUG);
+  return buildPageMetadata(content, SLUG, await getPageSeo(pathSeoKey(`/${SLUG}`)));
 }
 
 export default async function Page() {
-  const content = await getPageContent(SLUG);
+  const [content, seo] = await Promise.all([getPageContent(SLUG), getPageSeo(pathSeoKey(`/${SLUG}`))]);
   if (!content) notFound();
-  return <CmsPageBody content={content} />;
+  return <CmsPageBody content={content} h1Override={seo?.h1 || ""} />;
 }

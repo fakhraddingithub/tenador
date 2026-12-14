@@ -9,18 +9,19 @@ import { splitHeaderBlock } from "@/lib/articleBlockTypes";
  * صفحه‌ی برند است و در page.jsx دست‌نخورده می‌ماند. عرض هم همان شبکه‌ی صفحه
  * (max-w-[1440px]) است تا بلوک‌ها با بقیه‌ی سایت هم‌تراز بمانند.
  */
-export default function BrandBrochure({ blocks = [], entities, brandName = "", breadcrumbs = null }) {
+export default function BrandBrochure({ blocks = [], entities, brandName = "", breadcrumbs = null, h1Override = "" }) {
   if (!Array.isArray(blocks) || blocks.length === 0) return null;
   // همان ترتیبِ صفحه‌ی مقاله: هدرِ تمام‌عرض بالای بردکرامب، بیرونِ ظرفِ محتوا.
   const { header, blocks: body } = splitHeaderBlock(blocks);
 
   return (
     <main className="bg-white" data-brand-brochure>
-      {header ? <ArticleHeaderBlock block={header} /> : null}
+      {/* H1 ِ پنل سئو جای عنوانِ هدر را می‌گیرد؛ بدونِ آن رفتار همان قبلی است. */}
+      {header ? <ArticleHeaderBlock block={header} headingTag={h1Override ? "p" : "h1"} /> : null}
       {breadcrumbs}
       <div className="mx-auto w-full max-w-[1440px] px-4 py-4 md:py-8 lg:px-8">
         {/* بلوکِ «هدر» خودش H1 ِ قابلِ مشاهده می‌سازد؛ H1 ِ دوم فقط وقتی که هدر عنوان ندارد. */}
-        {header?.data?.title?.trim() ? null : <h1 className="sr-only">{brandName}</h1>}
+        {h1Override ? <h1 className="sr-only">{h1Override}</h1> : header?.data?.title?.trim() ? null : <h1 className="sr-only">{brandName}</h1>}
         <ArticleBlockRenderer blocks={body} entities={entities} />
       </div>
     </main>

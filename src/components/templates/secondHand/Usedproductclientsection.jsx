@@ -20,6 +20,7 @@ const UsedProductClientSection = ({ product }) => {
             logo={product?.baseProduct?.brand?.icon || null}
             verified={!!product?.tested}
             productName={product?.name}
+            alts={product?.pageSeo?.imageAlts}
           />
         </div>
       </div>

@@ -2,15 +2,29 @@ import { getCompareCategories } from "base/services/compareCategory.service";
 import MatchPageClient from "@/components/templates/productMatch/MatchPageClient";
 import ToolSeoContent from "@/components/seo/ToolSeoContent";
 import { matchableCategories } from "@/lib/matchTools";
+import { applySeoOverrides } from "@/lib/seo/seoFields";
+import { pathSeoKey } from "@/lib/seo/seoKeys";
+import { getPageSeo, seoH1 } from "@/lib/seo/pageSeo";
+import { metadata as baseMetadata } from "./layout";
 
 export const revalidate = 3600;
 
+const SEO_KEY = pathSeoKey("/match");
+
+// متادیتای پایه در layout است (برای زیرصفحه‌ها هم)؛ تنظیماتِ پنل فقط روی خودِ /match.
+export async function generateMetadata() {
+  return applySeoOverrides(baseMetadata, await getPageSeo(SEO_KEY));
+}
+
 export default async function MatchPage() {
-  const categories = matchableCategories(await getCompareCategories());
+  const [categories, seo] = await Promise.all([
+    getCompareCategories().then(matchableCategories),
+    getPageSeo(SEO_KEY),
+  ]);
 
   return (
     <>
-      <MatchPageClient categories={categories} />
+      <MatchPageClient categories={categories} h1={seoH1(seo, undefined)} />
       <ToolSeoContent type="match" canonicalPath="/match" />
     </>
   );

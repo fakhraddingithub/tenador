@@ -7,6 +7,10 @@ import ActiveFiltersLine from "@/components/templates/products/ActiveFiltersLine
 import { getProducts, getFilterableAttributes } from "base/services/product.service";
 import { getFirstSport } from "@/lib/sportService";
 import { getCachedRate } from "@/lib/Exchangerate";
+import { applySeoOverrides } from "@/lib/seo/seoFields";
+import { pathSeoKey } from "@/lib/seo/seoKeys";
+import { getPageSeo, seoH1 } from "@/lib/seo/pageSeo";
+import SeoIntro from "@/components/seo/SeoIntro";
 
 // داده‌ها با تگِ "products" کش و بعد از تغییرِ ادمین (revalidateContent) باطل می‌شوند؛
 // TTL زمان‌محور از ۶۰ث به ۱ساعت افزایش یافت تا ISR Writes کاهش یابد.
@@ -21,17 +25,22 @@ const metadata = {
 
 export async function generateMetadata({ searchParams }) {
   const page = (await searchParams)?.page;
-  return { ...metadata, title: listingTitle(metadata.title, page), alternates: { canonical: listingCanonical("/products", page) } };
+  return applySeoOverrides(
+    { ...metadata, title: listingTitle(metadata.title, page), alternates: { canonical: listingCanonical("/products", page) } },
+    await getPageSeo(pathSeoKey("/products")),
+    { page },
+  );
 }
 
 export default async function ProductsPage({ searchParams }) {
   const page = listingPage((await searchParams)?.page);
 
-  const [listing, rate, filterableAttributes, firstSport] = await Promise.all([
+  const [listing, rate, filterableAttributes, firstSport, seo] = await Promise.all([
     page === 1 ? getProducts() : getProductListingPage({ offset: (page - 1) * 20 }),
     getCachedRate(),
     getFilterableAttributes(),
     getFirstSport(),
+    getPageSeo(pathSeoKey("/products")),
   ]);
 
   if (page > 1 && (page - 1) * 20 >= listing.totalResults) notFound();
@@ -42,7 +51,8 @@ export default async function ProductsPage({ searchParams }) {
           خطِ فیلترهای فعال زیرِ خط‌جداکننده‌ی عنوان (اسلاتِ headerExtra) رندر می‌شود. */}
       <SportHero
         image={firstSport?.image}
-        title="لیست محصولات"
+        title={seoH1(seo, "لیست محصولات")}
+        alt="لیست محصولات"
         headerExtra={<ActiveFiltersLine filterableAttributes={filterableAttributes} />}
       />
 
@@ -61,6 +71,7 @@ export default async function ProductsPage({ searchParams }) {
           filterableAttributes={filterableAttributes}
         />
       </div>
+      <SeoIntro blocks={seo?.introBlocks} />
     </>
   );
 }

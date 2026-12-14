@@ -20,6 +20,10 @@ import { getCachedBlockEntities } from "base/services/publicArticle.service";
 import { getPublishedBrandBrochure, getPublishedSportBrochure } from "base/services/miniArticle.service";
 import { normalizeTargetAudience } from "base/utils/targetAudience";
 import { BRAND_SECTIONS_PER_BATCH } from "base/utils/groupedProductPagination";
+import { applySeoOverrides } from "@/lib/seo/seoFields";
+import { taxonomySeoKey } from "@/lib/seo/seoKeys";
+import { getPageSeo, seoH1, seoImageAlt } from "@/lib/seo/pageSeo";
+import SeoIntro from "@/components/seo/SeoIntro";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://tenador.com").replace(/\/+$/, "");
 
@@ -57,7 +61,8 @@ export async function generateMetadata({ params, searchParams }) {
       : `${SITE_URL}${rawImage}`
     : null;
 
-  return {
+  const seo = await getPageSeo(taxonomySeoKey(ctx.filters));
+  return applySeoOverrides({
     title: listingTitle(title, listPage),
     description,
     metadataBase: new URL(SITE_URL),
@@ -79,7 +84,7 @@ export async function generateMetadata({ params, searchParams }) {
       description,
       ...(imageUrl && { images: [imageUrl] }),
     },
-  };
+  }, seo, { page: listPage });
 }
 
 export default async function DynamicSportPage({ params, searchParams }) {
@@ -100,6 +105,8 @@ export default async function DynamicSportPage({ params, searchParams }) {
   const sp = (await searchParams) || {};
   const page = listingPage(sp.page);
   const targetAudience = normalizeTargetAudience(sp.targetAudience);
+  const seo = await getPageSeo(taxonomySeoKey(ctx.filters));
+  const seoIntro = <SeoIntro blocks={seo?.introBlocks} />;
   if (ctx.filters.brand && !ctx.filters.sport) {
     const brandId = ctx.filters.brand._id;
 
@@ -122,8 +129,10 @@ export default async function DynamicSportPage({ params, searchParams }) {
             blocks={brochureBlocks}
             entities={brochureEntities}
             brandName={ctx.filters.brand.title || ctx.filters.brand.name || ""}
+            h1Override={seoH1(seo, "")}
             breadcrumbs={<TaxonomyBreadcrumbs filters={brochureFilters} />}
           />
+          {seoIntro}
         </>
       );
     }
@@ -183,6 +192,9 @@ export default async function DynamicSportPage({ params, searchParams }) {
           initialData={initialData}
           targetAudience={targetAudience}
           title={`تنادور – ${pageInfo.title || pageInfo.name || ""}`}
+          h1Override={seoH1(seo, "")}
+          heroAlt={seoImageAlt(seo, pageInfo.headImage || pageInfo.image)}
+          belowContent={seoIntro}
           belowHero={
             <>
               <TaxonomyBreadcrumbs filters={filters} />
@@ -215,8 +227,10 @@ export default async function DynamicSportPage({ params, searchParams }) {
           blocks={sportBrochureBlocks}
           entities={brochureEntities}
           brandName={ctx.filters.sport.title || ctx.filters.sport.name || ""}
+          h1Override={seoH1(seo, "")}
           breadcrumbs={<TaxonomyBreadcrumbs filters={ctx.filters} />}
         />
+        {seoIntro}
       </>
     );
   }
@@ -271,10 +285,13 @@ export default async function DynamicSportPage({ params, searchParams }) {
         totalResults={data.totalResults}
         listingFilter={{ sport: serializedSportInfo._id, targetAudience }}
         title={title}
+        titleOverride={seoH1(seo, null)}
+        heroAlt={seoImageAlt(seo, serializedSportInfo.headImage || serializedSportInfo.image)}
         rate={rate}
         series={serializedSeries}
         seriesIndex={seriesIndex}
         belowHero={miniArticleSection}
+        belowContent={seoIntro}
       />
       {/* نوار برندهای همین ورزش — در پایینِ صفحه */}
       {tickerBrands.length > 0 && (

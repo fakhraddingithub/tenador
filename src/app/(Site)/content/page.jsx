@@ -2,21 +2,29 @@ import Link from "next/link";
 import { FiArrowLeft } from "react-icons/fi";
 import ArticleCard from "@/components/features/articles/ArticleCard";
 import { getPublicArticleHub } from "base/services/publicArticle.service";
+import { applySeoOverrides } from "@/lib/seo/seoFields";
+import { pathSeoKey } from "@/lib/seo/seoKeys";
+import { getPageSeo, seoH1 } from "@/lib/seo/pageSeo";
 
-export const metadata = {
+const METADATA = {
   title: "مجله تنادور",
   description: "راهنماها، بررسی‌ها و تازه‌ترین مطالب تخصصی تنادور",
   alternates: { canonical: "/content" },
 };
+const SEO_KEY = pathSeoKey("/content");
+
+export async function generateMetadata() {
+  return applySeoOverrides(METADATA, await getPageSeo(SEO_KEY));
+}
 
 export default async function ArticlesPage() {
-  const { categories, articles } = await getPublicArticleHub();
+  const [{ categories, articles }, seo] = await Promise.all([getPublicArticleHub(), getPageSeo(SEO_KEY)]);
   return (
     <div className="bg-[var(--color-background)] pb-20">
       <header className="border-b border-black/5 bg-white">
         <div className="container mx-auto px-4 py-14 md:px-12 md:py-20 lg:px-16 xl:px-20">
           <span className="text-sm font-bold text-[var(--color-primary)]">مجله تنادور</span>
-          <h1 className="mt-3 text-3xl font-black text-gray-900 md:text-5xl">راهنمای انتخاب و تجربه بهتر ورزش</h1>
+          <h1 className="mt-3 text-3xl font-black text-gray-900 md:text-5xl">{seoH1(seo, "راهنمای انتخاب و تجربه بهتر ورزش")}</h1>
           <p className="mt-5 max-w-3xl text-base leading-8 text-gray-600">مقاله‌های تخصصی، بررسی تجهیزات و تازه‌ترین خبرهای دنیای ورزش‌های راکتی.</p>
           {categories.length ? <nav className="mt-8 flex flex-wrap gap-2" aria-label="دسته‌بندی مقالات">{categories.map((category) => <Link key={category._id} href={`/${category.slug}`} className="rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-bold text-gray-700 transition-colors hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]">{category.name}</Link>)}</nav> : null}
         </div>
