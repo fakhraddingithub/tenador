@@ -1946,7 +1946,7 @@ button that links to the item's page in the panel (`SeoSettingsButton`); no SEO 
 |---|---|
 | URL → page (kind, key, default title/H1, images, editHref) | `services/seoPageResolver.js` `resolveSeoPage(url)` — the only way the panel finds a page; a URL that does not resolve is a 404, never a guess |
 | read / save one page (versioned, 409 on a stale version) | `services/seoPanel.service.js` `readPanelPage` / `savePanelPage` |
-| per-page store | `models/SeoPage.js`, keyed by **entity id**, not URL (`seoKeys.js`: `product:<id>`, `sportCategory:sport=…,category=…`, `path:/about`…) so a slug change never orphans settings |
+| per-page store | `models/SeoPage.js`, keyed by **entity id**, not URL (`seoKeys.js`: `product:<id>`, `taxonomy:sport=…,category=…`, `path:/about`…) so a slug change never orphans settings |
 | render side | each public page's `generateMetadata` calls `getPageSeo(key)` + `applySeoOverrides`; the H1 through `seoH1`, alts through `seoImageAlt`, intro through `SeoIntro` (below the product list) |
 | robots / sitemap settings | `SiteSetting` keys `seo_robots` / `seo_sitemap` via `seo.service.js`; `src/lib/seo/robotsTxt.js`, `sitemapSettings.js` |
 | redirects | `models/SeoRedirect.js`, `src/lib/seo/redirects.js` (validation), `redirectMap.js`, served by `src/middleware.js` |
