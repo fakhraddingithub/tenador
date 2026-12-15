@@ -1934,6 +1934,53 @@ when the list holds a used item, so `/products` and the sport pages are untouche
 npm run test:iran-stock
 ```
 
+### SEO panel (`/p-admin/seo`)
+
+One place where an SEO specialist sets, for **any public URL**: title, meta description, the visible H1,
+a focus keyword (stored only, never output), an optional canonical, image alts, and an intro text on listing
+pages. Plus `robots.txt`, sitemap controls and a redirect manager. Edit pages only carry a «تنظیمات سئو»
+button that links to the item's page in the panel (`SeoSettingsButton`); no SEO field was added to them.
+
+| piece | file |
+|---|---|
+| URL → page (kind, key, default title/H1, images, editHref) | `services/seoPageResolver.js` `resolveSeoPage(url)` — the only way the panel finds a page; a URL that does not resolve is a 404, never a guess |
+| read / save one page (versioned, 409 on a stale version) | `services/seoPanel.service.js` `readPanelPage` / `savePanelPage` |
+| per-page store | `models/SeoPage.js`, keyed by **entity id**, not URL (`seoKeys.js`: `product:<id>`, `sportCategory:sport=…,category=…`, `path:/about`…) so a slug change never orphans settings |
+| render side | each public page's `generateMetadata` calls `getPageSeo(key)` + `applySeoOverrides`; the H1 through `seoH1`, alts through `seoImageAlt`, intro through `SeoIntro` (below the product list) |
+| robots / sitemap settings | `SiteSetting` keys `seo_robots` / `seo_sitemap` via `seo.service.js`; `src/lib/seo/robotsTxt.js`, `sitemapSettings.js` |
+| redirects | `models/SeoRedirect.js`, `src/lib/seo/redirects.js` (validation), `redirectMap.js`, served by `src/middleware.js` |
+| API | `/api/admin/seo/{resolve,page,pages,entity-urls,robots,sitemap,redirects}` — `seo.view` / `seo.edit` / `seo.technical` |
+
+**Two stores, one datum.** Articles and article categories already had SEO fields in their own editors, so
+the panel reads and writes **those** (`article.seo`, `article.cover.alt`, `category.seo`) instead of a second
+copy, with a compare-and-set on `updatedAt`. A campaign's title/description stay in `event.seo`; the rest of
+an event goes to `SeoPage`. Everything else lives only in `SeoPage`. Known gap: the article editor does not
+send a version, so saving an article that was open while the panel changed it overwrites the panel's edit
+(the panel side detects the opposite case as a 409).
+
+Rules that are load-bearing:
+
+- **Empty means the page's default.** No override is stored for an empty field; a custom title is printed
+  exactly as written (no «| تنادور»). The description is never empty: the page summary fills it.
+- **One H1 per page.** The homepage got a visible H1 bar under the hero slider; the article «هدر» block now
+  renders its title as a `<p>` so an article has exactly one H1.
+- **A canonical must point at this site**, resolve to a public page, and not be a redirect source or a
+  noindex article/category; it is stored absolute (`absoluteSeoUrl`).
+- **The intro editor is the block editor minus `header`**, sanitized by `sanitizeArticleBlocks`; only pages
+  whose resolver result has `hasIntro` accept one.
+- **Redirects run in the middleware on every public path** (matcher excludes `/_next`, `/api` and files;
+  admin and user areas keep their own entries and are never redirect sources). The map is read from Mongo
+  at most once per 60s per instance (`redirectMap.js`), so a change takes up to a minute; on a DB error
+  the previous map stays and requests pass through. The request's query string is appended to the
+  destination. Duplicates, self-redirects, loops and chains are refused (checked against active redirects).
+- **The sitemap lists only canonical, indexable URLs**: per-type toggles, an excluded-URL list, and redirect
+  sources and pages whose canonical points elsewhere are dropped.
+- Saves revalidate the `seo` tag (+ `articles`/`events`), the sitemap and the sport-pages CDN.
+
+```bash
+npm run test:seo   # every SEO suite: fields, storage, resolver, page output, robots, sitemap, redirects, admin API
+```
+
 ### Slug System
 
 `SlugRegistery` model maps dynamic URL segments (sport/category/brand slugs) to their entity types. `actions/registerSlug.js` is a server action that creates entries on entity creation. This powers ISR revalidation — when a slug is revalidated, the correct entity page is rebuilt.
