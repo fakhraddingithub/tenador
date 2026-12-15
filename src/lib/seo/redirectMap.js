@@ -2,12 +2,14 @@
  * نقشه‌ی ریدایرکت‌های فعال برای middleware. هر نمونه‌ی سرور آن را ۶۰ ثانیه نگه
  * می‌دارد؛ خطای دیتابیس نقشه‌ی قبلی (یا خالی) را برمی‌گرداند — صفحه هرگز به خاطرِ
  * ریدایرکت‌ها خطا نمی‌دهد.
- * ponytail: کشِ هر نمونه ۶۰ث است، پس ریدایرکتِ تازه تا یک دقیقه روی نمونه‌های گرم دیده نمی‌شود.
+ * ponytail: کشِ هر نمونه ۶۰ث است، پس ریدایرکتِ تازه تا یک دقیقه روی نمونه‌های گرم دیده نمی‌شود؛
+ * اولین درخواست‌های یک نمونه‌ی سرد اگر دیتابیس کند باشد بدونِ ریدایرکت رد می‌شوند.
  */
 import connectToDB from "base/configs/db";
 import SeoRedirect from "base/models/SeoRedirect";
 
 const TTL_MS = 60_000;
+const COLD_WAIT_MS = 300;
 let cache = { map: new Map(), loadedAt: 0 };
 let loading = null;
 
@@ -30,8 +32,17 @@ async function load() {
   return cache.map;
 }
 
+/**
+ * هیچ درخواستی منتظرِ دیتابیس نمی‌ماند: نقشه‌ی منقضی فوراً برگردانده و در پس‌زمینه
+ * تازه می‌شود؛ نقشه‌ی سرد حداکثر COLD_WAIT_MS صبر می‌کند و بعد بدونِ ریدایرکت رد می‌شود.
+ */
 export async function getRedirectMap() {
   if (Date.now() - cache.loadedAt < TTL_MS) return cache.map;
   loading ||= load();
-  return loading;
+  if (cache.loadedAt) return cache.map;
+  let timer;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(cache.map), COLD_WAIT_MS);
+  });
+  return Promise.race([loading, timeout]).finally(() => clearTimeout(timer));
 }

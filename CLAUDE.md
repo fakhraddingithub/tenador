@@ -1419,9 +1419,10 @@ gradient, h1 36px/20px at weight 700 centred white with `margin-bottom: 16px`, a
 80×4 primary bar. The only difference is width, which is the article column rather than
 the viewport — inherent to being a block.
 
-Note the block emits an `<h1>`, exactly as the site header does, so an article that uses it
-has two `<h1>`s (its own title and the block's). That is the price of being identical;
-`articleHeadings` deliberately ignores it, like `tenadorTitle`.
+On an article and inside the block flow (mini articles, previews) the block renders its title as a `<p>` with the same
+look (`headingTag="p"`), so the page keeps exactly one `<h1>` — see «SEO panel». A brochure's
+header stays the `<h1>`, and a panel H1 replaces its text. `articleHeadings` ignores the
+block, like `tenadorTitle`.
 
 ```bash
 npm run test:block-layout
@@ -1976,6 +1977,13 @@ Rules that are load-bearing:
 - **The sitemap lists only canonical, indexable URLs**: per-type toggles, an excluded-URL list, and redirect
   sources and pages whose canonical points elsewhere are dropped.
 - Saves revalidate the `seo` tag (+ `articles`/`events`), the sitemap and the sport-pages CDN.
+- **No request waits on the redirect map.** An expired map is served while it refreshes in the
+  background; a cold instance waits at most 300ms, then passes the request through without redirects.
+- **A canonical pointing at the page itself is stored empty** (it is the default), so a slug change
+  cannot leave it pointing at a 404. The panel's list rebuilds each page's current URL from its key
+  (`currentSeoPath`), since `SeoPage.path` is only refreshed on save.
+- **After deploy run `npm run ensure:indexes`**: the unique indexes on `SeoPage.key` and
+  `SeoRedirect.source` are what stop two concurrent saves from storing duplicates (`autoIndex` is off).
 
 ```bash
 npm run test:seo   # every SEO suite: fields, storage, resolver, page output, robots, sitemap, redirects, admin API

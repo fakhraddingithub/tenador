@@ -116,6 +116,22 @@ test("middleware: admin and user areas keep their login gate", async () => {
   }
 });
 
+test("middleware: a database that never answers does not hold the request", async () => {
+  loader.clearRedirectMapCache();
+  const cache = global._mongooseCache;
+  Object.assign(cache, { conn: null, promise: new Promise(() => {}) });
+  const started = Date.now();
+  const res = await middleware(request("/old-sale"));
+  assert.equal(res.headers.get("x-middleware-next"), "1");
+  assert.ok(Date.now() - started < 1000, `waited ${Date.now() - started}ms`);
+  // a second request while that load is still pending must not wait either
+  const again = Date.now();
+  await middleware(request("/tennis"));
+  assert.ok(Date.now() - again < 1000);
+  Object.assign(cache, { conn: mongoose, promise: Promise.resolve(mongoose) });
+  loader.clearRedirectMapCache();
+});
+
 test("middleware: database down → the page is served, never an error", async () => {
   // configs/db.js نگه‌داشتِ همین شیء را دارد؛ پس ویژگی‌هایش عوض می‌شود، نه خودِ شیء.
   loader.clearRedirectMapCache();
@@ -132,4 +148,10 @@ test("the middleware matcher covers public pages and skips assets and the API", 
   const { config } = await import("../src/middleware.js");
   assert.deepEqual(config.matcher, ["/p-user/:path*", "/p-admin/:path*", "/((?!_next/|api/|.*\\.[a-zA-Z0-9]+$).*)"]);
   assert.equal(config.runtime, "nodejs");
+});
+
+test("SeoRedirect is registered, so ensure:indexes builds its unique source index", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../models/registerModels.js", import.meta.url), "utf8");
+  assert.match(source, /import "base\/models\/SeoRedirect";/);
 });

@@ -120,3 +120,12 @@ test("article and article-category metadata follow the panel rules", async () =>
   assert.equal(category.alternates.canonical, "https://tenador.com/guide-2");
   assert.equal(category.title, "راهنما");
 });
+
+test("a brochure's panel H1 replaces the visible header title, never a hidden H1 beside it", () => {
+  const brochure = read("src/components/features/brands/BrandBrochure.jsx");
+  assert.doesNotMatch(brochure, /sr-only">\{h1Override\}/, "the panel H1 must not be a hidden second heading");
+  assert.doesNotMatch(brochure, /headingTag=\{h1Override/, "the visible header stays the H1");
+  assert.match(brochure, /title: h1Override/, "the override becomes the header's own title");
+  // بدونِ هدرِ عنوان‌دار همان H1 ِ کمکیِ قبلی است، با متنِ پنل اگر باشد.
+  assert.match(brochure, /<h1 className="sr-only">\{h1Override \|\| brandName\}<\/h1>/);
+});

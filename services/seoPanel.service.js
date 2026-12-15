@@ -84,9 +84,11 @@ export async function readPanelPage(url) {
   return { page, seo, version };
 }
 
-async function canonicalError(canonical) {
+async function canonicalError(canonical, page) {
   const target = await resolveSeoPage(canonical);
   if (!target) return { error: "این آدرس صفحه‌ی عمومیِ شناخته‌شده‌ای در سایت نیست." };
+  // به خودش = پیش‌فرض؛ متنِ URL ذخیره نمی‌شود تا با تغییرِ اسلاگ کنونیکال به صفحه‌ی ۴۰۴ اشاره نکند.
+  if (target.key === page.key) return { url: "" };
   const SeoRedirect = await model("SeoRedirect");
   if (await SeoRedirect.exists({ source: target.path, active: true })) return { error: "این آدرس ریدایرکت می‌شود و نمی‌تواند کنونیکال باشد." };
   if (target.store.type === "article" || target.store.type === "articleCategory") {
@@ -115,7 +117,7 @@ async function validatePanelInput(page, input) {
     if (page.store.type === "article") seo.imageAlts = seo.imageAlts.filter((item) => !item.decorative);
   }
   if (seo.canonical && !errors.canonical) {
-    const result = await canonicalError(seo.canonical);
+    const result = await canonicalError(seo.canonical, page);
     if (result.error) errors.canonical = result.error;
     else seo.canonical = result.url;
   }
@@ -230,4 +232,40 @@ export async function entitySeoPages(type, id) {
   return pages
     .filter((page) => page && (type === "cms" ? page.kind === "cms" : page.key.includes(String(id))))
     .map((page) => ({ path: page.path, url: page.url, label: page.label, kindLabel: page.kindLabel }));
+}
+
+// نوعِ کلیدِ موجودیت → نوعِ candidatePaths.
+const KEY_ENTITY_TYPES = { product: "product", usedProduct: "usedProduct", collection: "event", athlete: "athlete", article: "article", articleCategory: "articleCategory" };
+const TAXONOMY_MODELS = { sport: "Sport", category: "Category", brand: "Brand", serie: "Serie", limitedEdition: "LimitedEdition" };
+
+/**
+ * آدرسِ فعلیِ صفحه‌ی یک کلید. SeoPage.path فقط هنگامِ ذخیره به‌روز می‌شود، پس بعد از
+ * تغییرِ اسلاگ کهنه است؛ اینجا از روی شناسه‌های کلید دوباره ساخته و با resolver تأیید
+ * می‌شود. اگر ساخته نشد (مثلاً دسته‌ی دست دوم) همان path ِ ذخیره‌شده برمی‌گردد.
+ */
+export async function currentSeoPath(key, storedPath = "") {
+  try {
+    const [kind, rest = ""] = String(key).split(/:(.*)/s);
+    let candidates = [];
+    if (kind === "path") return rest;
+    if (KEY_ENTITY_TYPES[kind]) candidates = await candidatePaths(KEY_ENTITY_TYPES[kind], rest);
+    else if (kind === "taxonomy") {
+      const parts = Object.fromEntries(rest.split(",").map((pair) => pair.split("=")));
+      const slugs = [];
+      for (const [name, modelName] of Object.entries(TAXONOMY_MODELS)) {
+        if (!parts[name]) continue;
+        const doc = await (await model(modelName)).findById(parts[name]).select("slug").lean();
+        if (!doc?.slug) return storedPath;
+        slugs.push(doc.slug);
+      }
+      candidates = [`/${slugs.join("/")}`];
+    }
+    for (const path of candidates) {
+      const page = await resolveSeoPage(path).catch(() => null);
+      if (page?.key === key) return page.path;
+    }
+  } catch (err) {
+    console.error("[seo] current path failed:", key, err?.message || err);
+  }
+  return storedPath;
 }

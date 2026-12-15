@@ -82,6 +82,10 @@ test("an invalid canonical is a 400 on the canonical field", async () => {
   const ok = await put({ url: "/products/blade", version: json.version, seo: { canonical: "https://tenador.com/tennis" } });
   assert.equal(ok.status, 200, JSON.stringify(ok.json));
   assert.equal(ok.json.seo.canonical, "https://tenador.com/tennis");
+  // صفحه به خودش: همان پیش‌فرض است، پس خالی ذخیره می‌شود تا با تغییرِ اسلاگ همراهِ صفحه بماند.
+  const self = await put({ url: "/products/blade", version: ok.json.version, seo: { canonical: "https://tenador.com/products/blade/" } });
+  assert.equal(self.status, 200, JSON.stringify(self.json));
+  assert.equal(self.json.seo.canonical, "", "a self canonical is stored as the default");
 });
 
 test("an article page writes the article's own seo, leaving absent fields alone", async () => {
@@ -191,4 +195,30 @@ test("an edit page finds its item's public pages (one per sport where there are 
   assert.equal((await urls("bogus", ids.product)).status, 400);
   globalThis.__seoGranted = [];
   assert.equal((await urls("product", ids.product)).status, 403);
+});
+
+test("the list links a renamed page by its current URL, not the one saved with it", async () => {
+  const products = mongoose.model("Product").collection;
+  await products.updateOne({ _id: ids.product }, { $set: { slug: "blade-2" } });
+  try {
+    const { json } = await call(routes.pages.GET, { url: "https://tenador.com/api/admin/seo/pages" });
+    const item = json.items.find((i) => i.key === `product:${ids.product}`);
+    assert.ok(item, "the product's saved settings are listed");
+    assert.equal(item.path, "/products/blade-2");
+  } finally {
+    await products.updateOne({ _id: ids.product }, { $set: { slug: "blade" } });
+  }
+});
+
+test("a renamed sport page is listed under its new URL too (taxonomy key)", async () => {
+  const { json: tennis } = await resolve("/tennis");
+  assert.equal((await put({ url: "/tennis", version: tennis.version, seo: { title: "تنیس سفارشی" } })).status, 200);
+  const sports = mongoose.model("Sport").collection;
+  await sports.updateOne({ _id: ids.sport }, { $set: { slug: "tennis-2" } });
+  try {
+    const { json } = await call(routes.pages.GET, { url: "https://tenador.com/api/admin/seo/pages" });
+    assert.equal(json.items.find((i) => i.key === tennis.page.key)?.path, "/tennis-2");
+  } finally {
+    await sports.updateOne({ _id: ids.sport }, { $set: { slug: "tennis" } });
+  }
 });
