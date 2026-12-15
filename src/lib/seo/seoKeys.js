@@ -30,3 +30,24 @@ export const entitySeoKey = (kind, entity) => (id(entity) ? `${kind}:${id(entity
 export const pathSeoKey = (path) => `path:${path}`;
 
 export const usedListingSeoKey = (sport, category) => `usedSportCategory:sport=${id(sport)},category=${id(category)}`;
+
+/** برچسبِ فارسیِ هر نوعِ صفحه (پنل و فهرست). */
+export const SEO_KIND_LABELS = {
+  home: "صفحه اصلی",
+  static: "صفحه ثابت",
+  cms: "صفحه محتوایی",
+  sport: "ورزش",
+  brand: "برند",
+  sportCategory: "دسته در ورزش",
+  sportBrand: "برند در ورزش",
+  sportCategoryBrand: "دسته + برند",
+  sportBrandSerie: "سری",
+  brandLimitedEdition: "لیمیتد ادیشن",
+  product: "محصول",
+  usedProduct: "محصول دست دوم",
+  usedSportCategory: "دسته‌ی دست دوم",
+  collection: "کالکشن",
+  athlete: "ورزشکار",
+  articleCategory: "دسته‌ی مقالات",
+  article: "مقاله",
+};

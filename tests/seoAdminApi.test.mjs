@@ -37,6 +37,7 @@ before(async () => {
   for (const [name, path] of Object.entries({
     resolve: "resolve/route.js", page: "page/route.js", pages: "pages/route.js", robots: "robots/route.js",
     sitemap: "sitemap/route.js", redirects: "redirects/route.js", redirect: "redirects/[id]/route.js",
+    entityUrls: "entity-urls/route.js",
   })) routes[name] = await import(`../src/app/api/admin/seo/${path}`);
 }, { timeout: 180000 });
 after(async () => { await mongoose.disconnect(); await db?.stop(); });
@@ -178,4 +179,16 @@ test("the list shows pages customised in the panel", async () => {
   const { json } = await call(routes.pages.GET, { url: "https://tenador.com/api/admin/seo/pages?q=blade" });
   assert.equal(json.items.length, 1);
   assert.equal(json.items[0].path, "/products/blade");
+});
+
+test("an edit page finds its item's public pages (one per sport where there are several)", async () => {
+  const urls = (type, id) => call(routes.entityUrls.GET, { url: `https://tenador.com/api/admin/seo/entity-urls?type=${type}&id=${id}` });
+  assert.deepEqual((await urls("product", ids.product)).json.pages.map((p) => p.path), ["/products/blade"]);
+  assert.deepEqual((await urls("sport", ids.sport)).json.pages.map((p) => p.path), ["/tennis"]);
+  assert.deepEqual((await urls("article", ids.article)).json.pages.map((p) => p.path), ["/content/guide/how-to"]);
+  assert.deepEqual((await urls("cms", "about")).json.pages.map((p) => p.path), ["/about"]);
+  assert.deepEqual((await urls("product", oid())).json.pages, [], "an item with no public page has none");
+  assert.equal((await urls("bogus", ids.product)).status, 400);
+  globalThis.__seoGranted = [];
+  assert.equal((await urls("product", ids.product)).status, 403);
 });

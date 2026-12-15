@@ -10,6 +10,7 @@ import BrandBrochureCard from '@/components/admin/brands/BrandBrochureCard';
 import BrandCategoryArticlesCard from '@/components/admin/brands/BrandCategoryArticlesCard';
 import BrandUploadField from '@/components/admin/brands/BrandUploadField';
 import { AccordionBox, Field, TextInput, TextareaInput, textareaClass } from '@/components/admin/SerieFormLayout';
+import SeoSettingsButton from "@/components/admin/seo/SeoSettingsButton";
 
 // هم‌ظاهر با کارتِ مینی‌مقاله در فرمِ سری.
 const SECTION_CLASS = 'rounded-[6px] border border-gray-200 bg-white p-4 shadow-sm md:p-6';
@@ -153,6 +154,7 @@ export default function EditBrand() {
                 </p>
               </div>
             </div>
+            <SeoSettingsButton type="brand" id={brandId} />
           </div>
 
           <AccordionBox

@@ -3,12 +3,13 @@
 import { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
-import { FiArrowRight, FiUploadCloud, FiSave, FiLoader, FiType, FiFileText, FiImage, FiGrid, FiActivity } from 'react-icons/fi';
+import { FiArrowRight, FiUploadCloud, FiSave, FiLoader, FiType, FiFileText, FiImage, FiActivity } from 'react-icons/fi';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import AdminLoader from '@/components/admin/AdminLoader';
 import BrochureCard from '@/components/admin/brochure/BrochureCard';
 import { invalidateAdminCache } from '@/lib/adminCache';
+import SeoSettingsButton from "@/components/admin/seo/SeoSettingsButton";
 
 const NAME_REGEX = /^[a-zA-Z0-9\s\-_]+$/;
 
@@ -139,7 +140,7 @@ export default function EditSport() {
               <p className="text-xs text-gray-400 mt-1 uppercase font-bold tracking-widest">{formData.name}</p>
             </div>
           </div>
-          <FiGrid className="text-gray-200" size={30} />
+          <SeoSettingsButton type="sport" id={sportId} />
         </div>
       </header>
 

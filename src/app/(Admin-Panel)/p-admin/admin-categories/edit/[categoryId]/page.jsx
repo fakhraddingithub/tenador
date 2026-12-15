@@ -55,6 +55,7 @@ import {
   loadFromCategoryOptions,
   parentCategoryChoices,
 } from '@/lib/categoryFormCopy.mjs';
+import SeoSettingsButton from "@/components/admin/seo/SeoSettingsButton";
 
 function CategorySection({ id, title, description, icon: Icon, children }) {
   return (
@@ -729,6 +730,7 @@ export default function EditCategory() {
               <h1 className="text-2xl font-bold">ویرایش دسته‌بندی</h1>
               <p className="text-sm text-neutral-500">شناسه: {categoryId}</p>
             </div>
+            <SeoSettingsButton type="category" id={categoryId} className="ms-auto" />
           </div>
 
           <CategorySection title="تصویر و آیکون دسته‌بندی" icon={FiImage}>

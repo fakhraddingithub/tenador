@@ -266,6 +266,7 @@ export const ADMIN_API_PERMISSIONS = {
   "/admin/seo/resolve": { GET: "seo.view" },
   "/admin/seo/page": { PUT: "seo.edit" },
   "/admin/seo/pages": { GET: "seo.view" },
+  "/admin/seo/entity-urls": { GET: "seo.view" },
   "/admin/seo/robots": { GET: "seo.technical", PUT: "seo.technical", DELETE: "seo.technical" },
   "/admin/seo/sitemap": { GET: "seo.technical", PUT: "seo.technical" },
   "/admin/seo/redirects": { GET: "seo.technical", POST: "seo.technical" },

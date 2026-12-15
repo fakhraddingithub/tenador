@@ -40,6 +40,7 @@ import {
   filterAttributesByAudience,
   normalizeTargetAudience,
 } from 'base/utils/targetAudience';
+import SeoSettingsButton from "@/components/admin/seo/SeoSettingsButton";
 
 // ---------------------------
 // Helpers
@@ -879,6 +880,7 @@ export default function ProductEditPage() {
             <h1 className="text-lg font-extrabold text-[var(--admin-text)]">{regen ? 'بازتولید محصول — بررسی و تأیید' : 'ویرایش محصول'}</h1>
             <p className="mt-1 break-all text-xs text-[var(--admin-text-muted)]">شناسه: <bdi>{id}</bdi></p>
           </div>
+          <SeoSettingsButton type="product" id={id} className="ms-auto" />
         </div>
       </div>
 

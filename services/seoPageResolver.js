@@ -12,7 +12,7 @@
 import mongoose from "mongoose";
 import connectToDB from "base/configs/db";
 import { normalizeSeoPath, absoluteSeoUrl } from "@/lib/seo/seoFields";
-import { entitySeoKey, pathSeoKey, taxonomySeoKey, taxonomySeoKind, usedListingSeoKey } from "@/lib/seo/seoKeys";
+import { SEO_KIND_LABELS, entitySeoKey, pathSeoKey, taxonomySeoKey, taxonomySeoKind, usedListingSeoKey } from "@/lib/seo/seoKeys";
 
 /** صفحه‌های ثابتِ فهرستی/ابزاری (همان staticUrls در sitemap.js، بدونِ صفحه‌های CMS). */
 export const SEO_STATIC_PAGES = {
@@ -26,25 +26,7 @@ export const SEO_STATIC_PAGES = {
   "/compare": { label: "مقایسه محصولات", hasIntro: false },
 };
 
-export const SEO_KIND_LABELS = {
-  home: "صفحه اصلی",
-  static: "صفحه ثابت",
-  cms: "صفحه محتوایی",
-  sport: "ورزش",
-  brand: "برند",
-  sportCategory: "دسته در ورزش",
-  sportBrand: "برند در ورزش",
-  sportCategoryBrand: "دسته + برند",
-  sportBrandSerie: "سری",
-  brandLimitedEdition: "لیمیتد ادیشن",
-  product: "محصول",
-  usedProduct: "محصول دست دوم",
-  usedSportCategory: "دسته‌ی دست دوم",
-  collection: "کالکشن",
-  athlete: "ورزشکار",
-  articleCategory: "دسته‌ی مقالات",
-  article: "مقاله",
-};
+export { SEO_KIND_LABELS };
 
 const PRIVATE_ROOTS = new Set(["p-admin", "p-user", "api", "_next", "cart", "checkout", "login-register", "auth"]);
 
@@ -145,7 +127,7 @@ async function resolveArticle(categorySlug, articleSlug) {
     key: entitySeoKey("article", article._id), kind: "article",
     path: normalizeSeoPath(buildArticlePath(article.category.slug, article.slug)), label: article.title,
     store: { type: "article", id: String(article._id) }, images,
-    editHref: `/p-admin/admin-articles/edit-article/${article._id}`,
+    editHref: `/p-admin/admin-articles/${article._id}`,
   });
 }
 

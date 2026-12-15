@@ -177,3 +177,57 @@ export async function savePanelPage({ url, version, seo: input, actor }) {
   const after = await loadState(page);
   return { status: 200, body: { page, seo: after.seo, version: after.version }, changed: seo };
 }
+
+export const SEO_ENTITY_TYPES = ["sport", "category", "brand", "serie", "limitedEdition", "product", "usedProduct", "event", "athlete", "article", "articleCategory", "cms"];
+
+async function candidatePaths(type, id) {
+  const one = async (name, select) => (await model(name)).findById(id).select(select).lean();
+  const sportSlugs = async () => (await (await model("Sport")).find({ slug: { $nin: ["", null] } }).select("slug").lean()).map((s) => s.slug);
+  switch (type) {
+    case "cms": return [`/${id}`];
+    case "sport": { const doc = await one("Sport", "slug"); return doc ? [`/${doc.slug}`] : []; }
+    case "brand": { const doc = await one("Brand", "slug"); return doc ? [`/${doc.slug}`] : []; }
+    case "category": {
+      const doc = await one("Category", "slug");
+      return doc ? (await sportSlugs()).map((sport) => `/${sport}/${doc.slug}`) : [];
+    }
+    case "serie": {
+      const doc = await one("Serie", "slug brand");
+      const brand = doc && (await (await model("Brand")).findById(doc.brand).select("slug").lean());
+      return brand ? (await sportSlugs()).map((sport) => `/${sport}/${brand.slug}/${doc.slug}`) : [];
+    }
+    case "limitedEdition": {
+      const doc = await one("LimitedEdition", "slug brand");
+      const brand = doc && (await (await model("Brand")).findById(doc.brand).select("slug").lean());
+      return brand ? [`/${brand.slug}/${doc.slug}`] : [];
+    }
+    case "product": { const doc = await one("Product", "slug"); return doc ? [`/products/${doc.slug}`] : []; }
+    case "usedProduct": { const doc = await one("UsedProduct", "slug"); return doc ? [`/second-hand/${doc.slug || id}`] : []; }
+    case "event": { const doc = await one("Event", "slug"); return doc ? [`/collection/${doc.slug}`] : []; }
+    case "athlete": { const doc = await one("Athlete", "slug"); return doc ? [`/athletes/${doc.slug}`] : []; }
+    case "articleCategory": { const doc = await one("ArticleCategory", "slug"); return doc ? [`/${doc.slug}`] : []; }
+    case "article": {
+      const doc = await one("Article", "slug category");
+      const category = doc && (await (await model("ArticleCategory")).findById(doc.category).select("slug").lean());
+      if (!category) return [];
+      const { buildArticlePath } = await import("base/utils/articleSlug");
+      return [buildArticlePath(category.slug, doc.slug)];
+    }
+    default: return [];
+  }
+}
+
+/**
+ * صفحه‌های عمومیِ یک مورد (برای دکمه‌ی «سئو» در فرم‌های ویرایش). هر نامزد از همان
+ * resolver ِ پنل رد می‌شود و فقط صفحه‌ای می‌ماند که واقعاً مالِ همین مورد است؛ پس
+ * سری/دسته‌ای که در چند ورزش محصول دارد چند صفحه دارد و موردِ بی‌صفحه هیچ.
+ */
+export async function entitySeoPages(type, id) {
+  await connectToDB();
+  if (type !== "cms" && !(await import("mongoose")).default.isValidObjectId(id)) return [];
+  const paths = await candidatePaths(type, id);
+  const pages = await Promise.all(paths.map((path) => resolveSeoPage(path).catch(() => null)));
+  return pages
+    .filter((page) => page && (type === "cms" ? page.kind === "cms" : page.key.includes(String(id))))
+    .map((page) => ({ path: page.path, url: page.url, label: page.label, kindLabel: page.kindLabel }));
+}

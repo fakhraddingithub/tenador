@@ -13,6 +13,7 @@ import RevisionHistory from "./RevisionHistory";
 import { countArticleWords } from "@/lib/articleContent";
 import { buildArticlePath, normalizeArticleSlug } from "base/utils/articleSlug";
 import { isArticlePubliclyVisible } from "base/utils/articleRoutes";
+import SeoSettingsButton from "@/components/admin/seo/SeoSettingsButton";
 
 const EMPTY = { title: "", slug: "", category: "", excerpt: "", cover: { url: "", alt: "" }, blocks: [], seo: { title: "", description: "", keywords: [], canonicalUrl: "", noIndex: false, ogTitle: "", ogDescription: "", ogImage: "" }, status: "draft", publishedAt: "", tags: [], featured: false, pinned: false };
 const fieldClass = "w-full px-3 py-2.5 border bg-gray-50 text-sm outline-none focus:bg-white focus:border-[var(--color-primary)]";
@@ -170,7 +171,7 @@ export default function ArticleEditor({ articleId = null }) {
 
   if (loading) return <div className="a-card p-12 text-center text-sm text-gray-400">در حال بارگذاری ویرایشگر...</div>;
   return <>
-    <PageHeader title={articleId ? "ویرایش مقاله" : "مقاله جدید"} subtitle="محتوا را با بلوک‌های مستقل بسازید؛ تغییرات به‌صورت خودکار ذخیره می‌شوند." icon={<FiFileText />} actions={<div className="flex gap-2 flex-wrap"><Button variant="secondary" disabled={!articleId} onClick={() => setHistory(true)} icon={<FiRotateCcw />}>نسخه‌ها</Button><Button variant="secondary" disabled={!articleId} onClick={() => window.open(`/p-admin/admin-articles/${articleId}/preview`, "_blank")} icon={<FiEye />}>پیش‌نمایش</Button>{liveUrl ? <Button variant="secondary" onClick={() => window.open(liveUrl, "_blank", "noopener,noreferrer")} icon={<FiExternalLink />}>مشاهده در سایت</Button> : null}<Button loading={saving} onClick={() => save()} icon={<FiSave />}>ذخیره</Button></div>} />
+    <PageHeader title={articleId ? "ویرایش مقاله" : "مقاله جدید"} subtitle="محتوا را با بلوک‌های مستقل بسازید؛ تغییرات به‌صورت خودکار ذخیره می‌شوند." icon={<FiFileText />} actions={<div className="flex gap-2 flex-wrap">{articleId ? <SeoSettingsButton type="article" id={articleId} /> : null}<Button variant="secondary" disabled={!articleId} onClick={() => setHistory(true)} icon={<FiRotateCcw />}>نسخه‌ها</Button><Button variant="secondary" disabled={!articleId} onClick={() => window.open(`/p-admin/admin-articles/${articleId}/preview`, "_blank")} icon={<FiEye />}>پیش‌نمایش</Button>{liveUrl ? <Button variant="secondary" onClick={() => window.open(liveUrl, "_blank", "noopener,noreferrer")} icon={<FiExternalLink />}>مشاهده در سایت</Button> : null}<Button loading={saving} onClick={() => save()} icon={<FiSave />}>ذخیره</Button></div>} />
     {/* فضای امن تا نوارِ شناورِ پایین هرگز روی محتوای انتهای صفحه ننشیند. */}
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_330px] gap-5 items-start pb-24">
       <main className="order-2 space-y-4 min-w-0 xl:order-1">

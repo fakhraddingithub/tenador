@@ -1113,6 +1113,13 @@ export const ADMIN_ROUTE_PERMISSIONS = {
   "/p-admin/admin-pages": ["home.view", "pages.view", "footer.view"],
   "/p-admin/admin-pages/[slug]": ["pages.edit"],
 
+  // سئو — صفحه‌ها با seo.view؛ تنظیماتِ فنی با seo.technical.
+  "/p-admin/seo": ["seo.view"],
+  "/p-admin/seo/page": ["seo.view"],
+  "/p-admin/seo/robots": ["seo.technical"],
+  "/p-admin/seo/sitemap": ["seo.technical"],
+  "/p-admin/seo/redirects": ["seo.technical"],
+
   // محصولات و واریانت‌ها
   "/p-admin/admin-products": ["products.view"],
   "/p-admin/admin-products/add": ["products.create"],

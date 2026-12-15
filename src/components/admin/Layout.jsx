@@ -19,6 +19,7 @@ import {
   FaFileAlt,
   FaBars,
   FaTimes,
+  FaSearch,
 } from "react-icons/fa";
 import { HiOutlineLogout } from "react-icons/hi";
 import { AiFillProduct } from "react-icons/ai";
@@ -50,6 +51,7 @@ const menuItems = [
   { title: "کاربران", href: "/p-admin/users", icon: FaUsersCog },
   { title: "پشتیبانی", href: "/p-admin/support", icon: FaHeadset },
   { title: "\u0645\u0642\u0627\u0644\u0627\u062a", href: "/p-admin/admin-articles", icon: FaFileAlt },
+  { title: "سئو", href: "/p-admin/seo", icon: FaSearch },
 ];
 
 export default function AdminLayout({ children }) {
