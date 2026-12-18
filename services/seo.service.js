@@ -5,7 +5,7 @@ import SeoPage from "base/models/SeoPage";
 
 export const SEO_CACHE_TAG = "seo";
 
-const STORED_FIELDS = ["title", "description", "h1", "focusKeyword", "canonical", "introBlocks", "imageAlts"];
+const STORED_FIELDS = ["title", "description", "h1", "h1Hidden", "focusKeyword", "canonical", "introBlocks", "imageAlts"];
 
 const isEmptyValue = (value) => (Array.isArray(value) ? value.length === 0 : !value);
 
@@ -18,6 +18,7 @@ function toOverrides(doc) {
     title: doc.title || "",
     description: doc.description || "",
     h1: doc.h1 || "",
+    h1Hidden: doc.h1Hidden === true,
     focusKeyword: doc.focusKeyword || "",
     canonical: doc.canonical || "",
     introBlocks: doc.introBlocks || [],
@@ -88,7 +89,7 @@ export async function listSeoPages({ q = "", kind = "", page = 1, limit = 50 } =
   const safeLimit = Math.min(Math.max(Number(limit) || 50, 1), 200);
   const skip = (Math.max(Number(page) || 1, 1) - 1) * safeLimit;
   const [items, total] = await Promise.all([
-    SeoPage.find(filter).select("key kind path title description h1 focusKeyword canonical updatedAt").sort({ updatedAt: -1 }).skip(skip).limit(safeLimit).lean(),
+    SeoPage.find(filter).select("key kind path title description h1 h1Hidden focusKeyword canonical updatedAt").sort({ updatedAt: -1 }).skip(skip).limit(safeLimit).lean(),
     SeoPage.countDocuments(filter),
   ]);
   return { items: items.map((item) => ({ ...toOverrides(item), introBlocks: undefined, imageAlts: undefined })), total };

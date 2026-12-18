@@ -589,7 +589,7 @@ test("هدرِ تمام‌عرض هیچ ظرفی ندارد و فاصله‌ی �
   const renderer = await read("../src/components/features/articles/ArticleBlockRenderer.jsx");
   const fn = renderer.slice(renderer.indexOf("export function ArticleHeaderBlock"), renderer.indexOf("export default function ArticleBlockRenderer"));
   // بدونِ container/blockSection: عرضِ SportHero یعنی تمامِ عرضِ صفحه.
-  assert.match(fn, /return <SportHero image=\{data\.url\} title=\{data\.title\} alt=\{data\.title\} headingTag=\{headingTag\} \/>;/);
+  assert.match(fn, /return <SportHero image=\{data\.url\} title=\{title \|\| data\.title\} alt=\{data\.title\} headingTag=\{headingTag\} headingHidden=\{headingHidden\} \/>;/);
   for (const wrapper of ["blockSection", "container", "max-w-"]) assert.ok(!fn.includes(wrapper), wrapper);
   // فاصله‌ی نوارِ بالا سراسری است و اینجا تکرار نمی‌شود.
   const navbar = await read("../src/components/features/navbar/Navbar.js");

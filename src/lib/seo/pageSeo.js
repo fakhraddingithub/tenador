@@ -13,6 +13,11 @@ export function seoH1(seo, fallback) {
   return value || fallback;
 }
 
+/** true = H1 فقط در HTML (sr-only)؛ تیترِ دیده‌شده از ظاهرِ صفحه برداشته می‌شود. پیش‌فرض false. */
+export function seoH1Hidden(seo) {
+  return seo?.h1Hidden === true;
+}
+
 /** alt سفارشیِ یک تصویر یا undefined (تا کامپوننت alt فعلی‌اش را نگه دارد). */
 export function seoImageAlt(seo, url) {
   return url ? seoAltFor(seo?.imageAlts, url, undefined) : undefined;

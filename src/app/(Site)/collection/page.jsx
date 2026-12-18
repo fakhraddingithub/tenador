@@ -3,7 +3,8 @@ import EventCard from "@/components/features/events/EventCard";
 import Link from "next/link";
 import { applySeoOverrides } from "@/lib/seo/seoFields";
 import { pathSeoKey } from "@/lib/seo/seoKeys";
-import { getPageSeo, seoH1 } from "@/lib/seo/pageSeo";
+import { getPageSeo, seoH1, seoH1Hidden } from "@/lib/seo/pageSeo";
+import PageH1 from "@/components/common/PageH1";
 import SeoIntro from "@/components/seo/SeoIntro";
 
 // رویدادها با تگ‌های events/limited-editions کش و در تغییرِ ادمین باطل می‌شوند؛
@@ -46,12 +47,13 @@ export default async function EventsPage() {
           <p className="text-[10px] font-black uppercase tracking-[0.4em] text-[#aa4725] mb-4">
             Tenador Collection
           </p>
-          <h1
+          <PageH1
+            hidden={seoH1Hidden(seo)}
             className="text-4xl md:text-6xl font-black text-white mb-4 leading-tight"
             style={{ fontFamily: "'Lalezar', 'Vazirmatn', sans-serif" }}
           >
             {seoH1(seo, "Collection")}
-          </h1>
+          </PageH1>
           <p className="text-sm text-white/50 max-w-xl mx-auto leading-7">
             تجربه‌های خرید منحصربه‌فرد با هویت بصری مستقل — هر Collection دنیایی جداگانه است
           </p>

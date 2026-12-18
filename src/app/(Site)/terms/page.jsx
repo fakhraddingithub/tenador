@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getPageContent } from "base/services/pageContent.service";
 import { buildPageMetadata } from "@/lib/pageMeta";
 import { pathSeoKey } from "@/lib/seo/seoKeys";
-import { getPageSeo } from "@/lib/seo/pageSeo";
+import { getPageSeo, seoH1Hidden } from "@/lib/seo/pageSeo";
 import CmsPageBody from "@/components/pages/CmsPageBody";
 
 const SLUG = "terms";
@@ -17,5 +17,5 @@ export async function generateMetadata() {
 export default async function Page() {
   const [content, seo] = await Promise.all([getPageContent(SLUG), getPageSeo(pathSeoKey(`/${SLUG}`))]);
   if (!content) notFound();
-  return <CmsPageBody content={content} h1Override={seo?.h1 || ""} />;
+  return <CmsPageBody content={content} h1Override={seo?.h1 || ""} h1Hidden={seoH1Hidden(seo)} />;
 }

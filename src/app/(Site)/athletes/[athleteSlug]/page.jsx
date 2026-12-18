@@ -16,7 +16,7 @@ import AthleteAchievements from "@/components/templates/athletes/AthleteAchievem
 import AthleteSponsors from "@/components/templates/athletes/AthleteSponsors";
 import { applySeoOverrides } from "@/lib/seo/seoFields";
 import { entitySeoKey } from "@/lib/seo/seoKeys";
-import { getPageSeo, seoH1, seoImageAlt } from "@/lib/seo/pageSeo";
+import { getPageSeo, seoH1, seoH1Hidden, seoImageAlt } from "@/lib/seo/pageSeo";
 
 export async function generateMetadata({ params }) {
   const { athleteSlug } = await params;
@@ -61,7 +61,7 @@ export default async function AthletePage({ params }) {
         }}
       />
 
-      <AthleteHero athlete={athlete} h1Override={seoH1(seo, "")} photoAlt={seoImageAlt(seo, athlete.photo)} />
+      <AthleteHero athlete={athlete} h1Override={seoH1(seo, "")} h1Hidden={seoH1Hidden(seo)} photoAlt={seoImageAlt(seo, athlete.photo)} />
 
       <div className="mx-auto max-w-7xl space-y-12 px-4 py-10 sm:space-y-16 sm:py-14">
         <AthleteInfo athlete={athlete} />

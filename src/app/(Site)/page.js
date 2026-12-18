@@ -22,7 +22,8 @@ import { getHomeRolandGarrosBanner } from "base/services/homeRolandGarros.servic
 import { getHomeFeaturedArticles } from "base/services/publicArticle.service";
 import { applySeoOverrides } from "@/lib/seo/seoFields";
 import { pathSeoKey } from "@/lib/seo/seoKeys";
-import { getPageSeo, seoH1 } from "@/lib/seo/pageSeo";
+import { getPageSeo, seoH1, seoH1Hidden } from "@/lib/seo/pageSeo";
+import PageH1 from "@/components/common/PageH1";
 
 // ISR: داده‌ها با تگ‌های unstable_cache (products/banners/sports/...) کش می‌شوند و
 // بعد از هر تغییرِ ادمین از طریقِ revalidateContent باطل می‌شوند؛ پس نیازی به
@@ -84,8 +85,8 @@ export default async function Home() {
   return (
     <>
       <Hero slides={JSON.parse(JSON.stringify(slides))} />
-      {/* اسلایدرِ هیرو تیتر متنی ندارد؛ H1 ِ قابل‌مشاهده‌ی صفحه همین نوارِ باریک است (متن از پنل سئو). */}
-      <h1 className="px-4 py-4 text-center text-lg font-bold text-[var(--color-text)] md:text-2xl">{seoH1(seo, HOME_HEADING)}</h1>
+      {/* اسلایدرِ هیرو تیتر متنی ندارد؛ H1 ِ صفحه همین نوارِ باریک است (متن از پنل سئو). با «فقط در کد» نوار دیده نمی‌شود. */}
+      <PageH1 hidden={seoH1Hidden(seo)} className="px-4 py-4 text-center text-lg font-bold text-[var(--color-text)] md:text-2xl">{seoH1(seo, HOME_HEADING)}</PageH1>
       <BannerSection />
       <SportsGrid categories={JSON.parse(JSON.stringify(sports))} />
       {/* بنرهای مقایسه و تطبیق — دسکتاپ کنار هم، موبایل زیر هم */}

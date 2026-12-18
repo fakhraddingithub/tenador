@@ -1,4 +1,5 @@
 import Image from "next/image";
+import PageH1 from "@/components/common/PageH1";
 import Link from "next/link";
 import { FiChevronLeft, FiClock, FiHome, FiRefreshCw, FiUser } from "react-icons/fi";
 import ArticleBlockRenderer, { ArticleHeaderBlock, articleHeadings } from "@/components/features/articles/ArticleBlockRenderer";
@@ -29,7 +30,7 @@ export default function PublicArticlePage({ article, relatedArticles = [], entit
           <nav className="mb-7 flex flex-wrap items-center gap-2 text-xs text-gray-500" aria-label="مسیر صفحه"><Link href="/" aria-label="خانه"><FiHome /></Link><FiChevronLeft aria-hidden="true" /><Link href={`/${article.category.slug}`} className="hover:text-[var(--color-primary)]">{article.category.name}</Link><FiChevronLeft aria-hidden="true" /><span className="max-w-48 truncate">{article.title}</span></nav>
           <div className="mx-auto max-w-5xl text-center">
             <Link href={`/${article.category.slug}`} className="inline-flex rounded-full bg-[color-mix(in_srgb,var(--color-primary)_10%,white)] px-4 py-2 text-xs font-bold text-[var(--color-primary)]">{article.category.name}</Link>
-            <h1 className="mt-5 text-3xl font-black leading-[1.55] text-gray-900 md:text-5xl">{article.seo?.h1 || article.title}</h1>
+            <PageH1 hidden={article.seo?.h1Hidden === true} className="mt-5 text-3xl font-black leading-[1.55] text-gray-900 md:text-5xl">{article.seo?.h1 || article.title}</PageH1>
             {article.excerpt ? <p className="mx-auto mt-5 max-w-3xl text-base leading-8 text-gray-600 md:text-lg">{article.excerpt}</p> : null}
             <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-xs text-gray-500">
               <span className="flex items-center gap-2"><FiUser aria-hidden="true" />{authorName}</span>

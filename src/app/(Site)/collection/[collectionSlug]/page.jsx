@@ -10,7 +10,7 @@ import EventCardOverlay from "@/components/features/events/EventCardOverlay";
 import SportPageClient from "@/components/templates/sports/SportPageClient";
 import { applySeoOverrides } from "@/lib/seo/seoFields";
 import { entitySeoKey } from "@/lib/seo/seoKeys";
-import { getPageSeo, seoH1, seoImageAlt } from "@/lib/seo/pageSeo";
+import { getPageSeo, seoH1, seoH1Hidden, seoImageAlt } from "@/lib/seo/pageSeo";
 import SeoIntro from "@/components/seo/SeoIntro";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://tenador.com").replace(/\/+$/, "");
@@ -198,6 +198,7 @@ export default async function EventPage({ params, searchParams }) {
         rate={rate}
         series={[]}
         titleOverride={seoH1(seo, serialized.name)}
+        h1Hidden={seoH1Hidden(seo)}
         heroAlt={seoImageAlt(seo, pageInfo.headImage)}
         belowContent={<SeoIntro blocks={seo?.introBlocks} />}
         cardOverlay={cardOverlay}

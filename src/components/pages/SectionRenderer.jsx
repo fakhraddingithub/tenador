@@ -24,6 +24,7 @@ export default function SectionRenderer({
   enableLightbox = false,
   // پنل سئو: متنِ H1 ِ صفحه — فقط روی اولین هیرو (همان H1 ِ صفحه).
   h1Override = "",
+  h1Hidden = false, // پنل سئو: «H1 فقط در کد» (فقط اولین هیرو)
 }) {
   const firstHero = sections.findIndex((block) => block?.type === "hero");
   return (
@@ -38,6 +39,9 @@ export default function SectionRenderer({
                 image={block.image}
                 title={(i === firstHero && h1Override) || block.title}
                 alt={block.title}
+                // H1 ِ صفحه فقط اولین هیرو است؛ هیروهای بعدی همان ظاهر را با <p> دارند.
+                headingTag={i === firstHero ? "h1" : "p"}
+                headingHidden={i === firstHero && h1Hidden}
               />
             );
           case "richtext":

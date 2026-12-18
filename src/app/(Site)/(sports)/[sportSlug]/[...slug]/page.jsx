@@ -21,7 +21,7 @@ import { buildTaxonomyMetadata } from "@/lib/seo/taxonomySeo";
 import { BRAND_SECTIONS_PER_BATCH } from "base/utils/groupedProductPagination";
 import { applySeoOverrides } from "@/lib/seo/seoFields";
 import { taxonomySeoKey } from "@/lib/seo/seoKeys";
-import { getPageSeo, seoH1, seoImageAlt } from "@/lib/seo/pageSeo";
+import { getPageSeo, seoH1, seoH1Hidden, seoImageAlt } from "@/lib/seo/pageSeo";
 import SeoIntro from "@/components/seo/SeoIntro";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://tenador.com").replace(/\/+$/, "");
@@ -221,7 +221,7 @@ export default async function SportDynamicSlugPage({ params, searchParams }) {
   const filters = ctx.filters;
   const [rate, seo] = await Promise.all([getCachedRate(), getPageSeo(taxonomySeoKey(filters))]);
   const seoIntro = <SeoIntro blocks={seo?.introBlocks} />;
-  const seoHero = (info) => ({ h1Override: seoH1(seo, ""), heroAlt: seoImageAlt(seo, info.headImage || info.image) });
+  const seoHero = (info) => ({ h1Override: seoH1(seo, ""), h1Hidden: seoH1Hidden(seo), heroAlt: seoImageAlt(seo, info.headImage || info.image) });
 
   // ─── صفحه‌ی برند: نمای گروه‌بندی‌شده بر اساس سری ریشه + infinite scroll ───
   if (isBrandPage(filters)) {
@@ -438,6 +438,7 @@ export default async function SportDynamicSlugPage({ params, searchParams }) {
         page={page}
         title={`تنادور – ${pageInfo.title || pageInfo.name || ""}`}
         titleOverride={seoH1(seo, null)}
+        h1Hidden={seoH1Hidden(seo)}
         heroAlt={seoImageAlt(seo, pageInfo.headImage || pageInfo.image)}
         belowHero={
           <>

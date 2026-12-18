@@ -9,7 +9,7 @@ import { getApprovedUsedProductReviews } from "base/services/comment.service";
 import { isSharedCategory } from "base/utils/categorySportVisibility";
 import { applySeoOverrides } from "@/lib/seo/seoFields";
 import { pathSeoKey } from "@/lib/seo/seoKeys";
-import { getPageSeo, seoH1 } from "@/lib/seo/pageSeo";
+import { getPageSeo, seoH1, seoH1Hidden } from "@/lib/seo/pageSeo";
 import SeoIntro from "@/components/seo/SeoIntro";
 
 // تغییراتِ ادمین از طریقِ revalidatePath("/second-hand", "layout") باطل می‌شوند؛
@@ -154,7 +154,7 @@ export default async function UsedProductsPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
       />
-      <SportHero image={headerImage} title={seoH1(seo, "بازار دست دوم")} alt="بازار دست دوم" />
+      <SportHero image={headerImage} title={seoH1(seo, "بازار دست دوم")} alt="بازار دست دوم" headingHidden={seoH1Hidden(seo)} />
       <TaxonomyBreadcrumbs
         includeStructuredData={false}
         items={[

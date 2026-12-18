@@ -1964,7 +1964,17 @@ Rules that are load-bearing:
 - **Empty means the page's default.** No override is stored for an empty field; a custom title is printed
   exactly as written (no «| تنادور»). The description is never empty: the page summary fills it.
 - **One H1 per page.** The homepage got a visible H1 bar under the hero slider; the article «هدر» block now
-  renders its title as a `<p>` so an article has exactly one H1.
+  renders its title as a `<p>` so an article has exactly one H1. On CMS pages only the first hero is the H1;
+  later heroes render the same look as a `<p>`. A brochure header with no title is a `<p>` too (the brochure's
+  own `sr-only` H1 is then the page's H1).
+- **«H1 فقط در کد» (`h1Hidden`) is opt-in per page, default visible.** Stored like `h1` (`SeoPage.h1Hidden`, or
+  `seo.h1Hidden` on articles and article categories, which `sanitizeSeo` must keep or every article save wipes
+  it). When set, the H1 stays in the HTML as `sr-only` with the same text, and the visible title **and its
+  decoration** (the accent bar under it) are removed. Everything goes through `PageH1`
+  (`src/components/common/PageH1.jsx`) or `SportHero`'s `headingHidden`; a page reads it with `seoH1Hidden(seo)`.
+  A new page that reads `seoH1(seo…)` must pass `seoH1Hidden(seo)` too — `tests/seoPageOutput.test.mjs` counts
+  them per page. The panel warns the admin that the hidden text must match the page topic (hidden text that
+  differs from the page is what Google treats as cloaking).
 - **A canonical must point at this site**, resolve to a public page, and not be a redirect source or a
   noindex article/category; it is stored absolute (`absoluteSeoUrl`).
 - **The intro editor is the block editor minus `header`**, sanitized by `sanitizeArticleBlocks`; only pages

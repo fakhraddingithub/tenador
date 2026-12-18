@@ -31,6 +31,13 @@ test("validateSeoInput: whitespace is empty, absent keys stay absent, limits are
   assert.ok(validateSeoInput({ h1: 5 }).errors.h1);
 });
 
+test("validateSeoInput: h1Hidden is a real boolean, absent stays absent", () => {
+  assert.equal("h1Hidden" in validateSeoInput({ h1: "x" }).seo, false);
+  assert.equal(validateSeoInput({ h1Hidden: true }).seo.h1Hidden, true);
+  assert.equal(validateSeoInput({ h1Hidden: false }).seo.h1Hidden, false);
+  for (const bad of ["true", 1, null, {}]) assert.ok(validateSeoInput({ h1Hidden: bad }).errors.h1Hidden, String(bad));
+});
+
 test("validateSeoInput: canonical must be an absolute site URL", () => {
   assert.ok(validateSeoInput({ canonical: "/tennis" }).errors.canonical);
   assert.ok(validateSeoInput({ canonical: "https://evil.com/tennis" }).errors.canonical);

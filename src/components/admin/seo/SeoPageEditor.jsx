@@ -15,7 +15,7 @@ import { Card, FieldError, inputClass, ltrInputClass, requestJson, useLeaveGuard
 
 // بلوکِ «هدر» یک H1 است؛ صفحه H1 ِ خودش را دارد.
 const INTRO_BLOCK_TYPES = ARTICLE_BLOCK_TYPES.filter((type) => type !== "header");
-const FIELDS = ["title", "description", "h1", "focusKeyword", "canonical", "introBlocks", "imageAlts"];
+const FIELDS = ["title", "description", "h1", "h1Hidden", "focusKeyword", "canonical", "introBlocks", "imageAlts"];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const fileName = (url) => {
   try {
@@ -221,7 +221,17 @@ export default function SeoPageEditor({ url }) {
       <Card title="عنوان، توضیحات و H1">
         <TextField label="عنوان سئو (Title)" field="title" value={form.title} onChange={set("title")} placeholder={liveTitle} error={errors.title} disabled={!canEdit} hint="دقیقاً همان‌طور که نوشته می‌شود در تگ title می‌نشیند. خالی = عنوانِ فعلیِ صفحه." />
         <TextField label="توضیحات متا (Meta Description)" field="description" value={form.description} onChange={set("description")} placeholder={liveDescription} error={errors.description} disabled={!canEdit} multiline hint="خالی = خلاصه‌ی فعلیِ صفحه؛ توضیحات هیچ‌وقت خالی نمی‌ماند." />
-        <TextField label="H1" field="h1" value={form.h1} onChange={set("h1")} placeholder={live?.h1s?.[0] || ""} error={errors.h1} disabled={!canEdit} hint="تیترِ اصلیِ قابلِ مشاهده در صفحه. خالی = تیترِ فعلی." />
+        <TextField label="H1" field="h1" value={form.h1} onChange={set("h1")} placeholder={live?.h1s?.[0] || ""} error={errors.h1} disabled={!canEdit} hint="تیترِ اصلیِ صفحه. خالی = تیترِ فعلی." />
+        <label className="flex items-start gap-2 rounded-xl border border-gray-100 bg-gray-50 p-3 text-sm font-bold text-gray-700">
+          <input type="checkbox" className="mt-1" checked={form.h1Hidden === true} disabled={!canEdit} onChange={(event) => set("h1Hidden")(event.target.checked)} />
+          <span>
+            H1 فقط در کدِ صفحه باشد (در ظاهرِ صفحه دیده نشود)
+            <span className="mt-1 block text-xs font-medium leading-6 text-gray-500">
+              تیترِ این صفحه از ظاهرِ آن برداشته می‌شود ولی H1 در HTML برای موتورهای جست‌وجو می‌ماند. فقط برای موارد خاص (مثل صفحه‌ی اصلی)؛ متنِ H1 ِ پنهان باید همان موضوعِ صفحه باشد، وگرنه گوگل ممکن است آن را متنِ پنهانِ گمراه‌کننده حساب کند.
+            </span>
+          </span>
+        </label>
+        <FieldError message={errors.h1Hidden} />
         {h1Count !== null && h1Count !== 1 && !live.failed && (
           <p className="text-xs font-bold text-amber-700"><FiAlertTriangle className="inline" /> این صفحه الان {h1Count.toLocaleString("fa-IR")} تیترِ H1 دارد{h1Count === 0 ? "؛ H1 ِ این نوع صفحه از محتوای خودش ساخته می‌شود (مثلاً بلوکِ هیرو در صفحه‌های محتوایی)." : "."}</p>
         )}
@@ -278,7 +288,8 @@ export default function SeoPageEditor({ url }) {
       )}
 
       {canEdit && (
-        <div className="fixed bottom-4 start-4 z-40 flex items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-lg">
+        // پایین‌چپ، کنارِ دکمه‌ی دستیار (۵۶px در left-4)، نه زیرِ آن و نه زیرِ سایدبارِ سمتِ راست.
+        <div className="fixed bottom-4 left-24 z-40 flex items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-lg" style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
           <span className="text-xs font-bold text-gray-500">{dirty ? `${changed.length.toLocaleString("fa-IR")} تغییرِ ذخیره‌نشده` : "بدون تغییر"}</span>
           <Button icon={<FiSave />} loading={saving} disabled={!dirty || stale} onClick={save}>ذخیره</Button>
         </div>

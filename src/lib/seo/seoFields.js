@@ -120,6 +120,10 @@ export function validateSeoInput(body) {
     if (input[field] === undefined) continue;
     seo[field] = field === "canonical" ? cleanCanonical(input[field], errors) : cleanText(input[field], field, errors);
   }
+  if (input.h1Hidden !== undefined) {
+    if (typeof input.h1Hidden === "boolean") seo.h1Hidden = input.h1Hidden;
+    else errors.h1Hidden = "مقدار باید بله یا خیر باشد";
+  }
   if (input.imageAlts !== undefined) seo.imageAlts = cleanImageAlts(input.imageAlts, errors);
   return { seo, errors };
 }

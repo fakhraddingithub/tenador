@@ -9,7 +9,7 @@ import { getFirstSport } from "@/lib/sportService";
 import { getCachedRate } from "@/lib/Exchangerate";
 import { applySeoOverrides } from "@/lib/seo/seoFields";
 import { pathSeoKey } from "@/lib/seo/seoKeys";
-import { getPageSeo, seoH1 } from "@/lib/seo/pageSeo";
+import { getPageSeo, seoH1, seoH1Hidden } from "@/lib/seo/pageSeo";
 import SeoIntro from "@/components/seo/SeoIntro";
 
 // داده‌ها با تگِ "products" کش و بعد از تغییرِ ادمین (revalidateContent) باطل می‌شوند؛
@@ -52,6 +52,7 @@ export default async function ProductsPage({ searchParams }) {
       <SportHero
         image={firstSport?.image}
         title={seoH1(seo, "لیست محصولات")}
+        headingHidden={seoH1Hidden(seo)}
         alt="لیست محصولات"
         headerExtra={<ActiveFiltersLine filterableAttributes={filterableAttributes} />}
       />

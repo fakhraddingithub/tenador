@@ -67,3 +67,31 @@ test("article schema stores h1 and focus keyword", async () => {
   assert.equal(doc.seo.h1, "H");
   assert.equal(doc.seo.focusKeyword, "k");
 });
+
+test("a hidden H1 is stored on its own, and turning it off empties the page", async () => {
+  const { saveSeoOverrides, getSeoOverrides } = await service();
+  await saveSeoOverrides({ key: "path:/", kind: "home", path: "/", seo: { h1Hidden: true }, actor });
+  const saved = await getSeoOverrides("path:/");
+  assert.equal(saved.h1Hidden, true, "hidden with the page's default text is a real setting");
+  assert.equal(saved.h1, "");
+  await saveSeoOverrides({ key: "path:/", kind: "home", path: "/", seo: { h1: "H" }, actor });
+  assert.equal((await getSeoOverrides("path:/")).h1Hidden, true, "saving another field keeps it");
+  await saveSeoOverrides({ key: "path:/", kind: "home", path: "/", seo: { h1: "", h1Hidden: false }, actor });
+  assert.equal(await getSeoOverrides("path:/"), null);
+});
+
+test("pages that never chose read as visible", async () => {
+  const { saveSeoOverrides, getSeoOverrides } = await service();
+  await saveSeoOverrides({ key: "product:visible", kind: "product", path: "/products/v", seo: { title: "T" }, actor });
+  assert.equal((await getSeoOverrides("product:visible")).h1Hidden, false);
+});
+
+test("article and category forms keep the panel's hidden-H1 choice", async () => {
+  const { validateArticleInput, validateArticleCategoryInput } = await import("../src/lib/articleValidation.js");
+  assert.equal(validateArticleInput({ seo: { title: "t", h1Hidden: true } }, { partial: true }).value.seo.h1Hidden, true);
+  assert.equal(validateArticleInput({ seo: { title: "t" } }, { partial: true }).value.seo.h1Hidden, false);
+  assert.equal(validateArticleCategoryInput({ seo: { h1Hidden: true } }, { partial: true }).value.seo.h1Hidden, true);
+  await import("../models/Article.js");
+  const doc = new (mongoose.model("Article"))({ title: "b", slug: "b", seo: { h1Hidden: true } });
+  assert.equal(doc.seo.h1Hidden, true, "the schema declares it (strict mode would drop it)");
+});

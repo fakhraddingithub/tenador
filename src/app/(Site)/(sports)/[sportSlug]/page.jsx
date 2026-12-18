@@ -22,7 +22,7 @@ import { normalizeTargetAudience } from "base/utils/targetAudience";
 import { BRAND_SECTIONS_PER_BATCH } from "base/utils/groupedProductPagination";
 import { applySeoOverrides } from "@/lib/seo/seoFields";
 import { taxonomySeoKey } from "@/lib/seo/seoKeys";
-import { getPageSeo, seoH1, seoImageAlt } from "@/lib/seo/pageSeo";
+import { getPageSeo, seoH1, seoH1Hidden, seoImageAlt } from "@/lib/seo/pageSeo";
 import SeoIntro from "@/components/seo/SeoIntro";
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://tenador.com").replace(/\/+$/, "");
@@ -130,6 +130,7 @@ export default async function DynamicSportPage({ params, searchParams }) {
             entities={brochureEntities}
             brandName={ctx.filters.brand.title || ctx.filters.brand.name || ""}
             h1Override={seoH1(seo, "")}
+            h1Hidden={seoH1Hidden(seo)}
             breadcrumbs={<TaxonomyBreadcrumbs filters={brochureFilters} />}
           />
           {seoIntro}
@@ -193,6 +194,7 @@ export default async function DynamicSportPage({ params, searchParams }) {
           targetAudience={targetAudience}
           title={`تنادور – ${pageInfo.title || pageInfo.name || ""}`}
           h1Override={seoH1(seo, "")}
+          h1Hidden={seoH1Hidden(seo)}
           heroAlt={seoImageAlt(seo, pageInfo.headImage || pageInfo.image)}
           belowContent={seoIntro}
           belowHero={
@@ -228,6 +230,7 @@ export default async function DynamicSportPage({ params, searchParams }) {
           entities={brochureEntities}
           brandName={ctx.filters.sport.title || ctx.filters.sport.name || ""}
           h1Override={seoH1(seo, "")}
+          h1Hidden={seoH1Hidden(seo)}
           breadcrumbs={<TaxonomyBreadcrumbs filters={ctx.filters} />}
         />
         {seoIntro}
@@ -286,6 +289,7 @@ export default async function DynamicSportPage({ params, searchParams }) {
         listingFilter={{ sport: serializedSportInfo._id, targetAudience }}
         title={title}
         titleOverride={seoH1(seo, null)}
+        h1Hidden={seoH1Hidden(seo)}
         heroAlt={seoImageAlt(seo, serializedSportInfo.headImage || serializedSportInfo.image)}
         rate={rate}
         series={serializedSeries}

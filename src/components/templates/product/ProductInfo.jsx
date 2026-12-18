@@ -208,6 +208,7 @@ const ProductInfo = ({ product, selectedVariant, onVariantChange, onSelectionCha
       <ProductHeader
         name={product.name}
         h1Override={product.pageSeo?.h1}
+        h1Hidden={product.pageSeo?.h1Hidden === true}
         shortDescription={product.shortDescription}
         logo={
           product.brand?.logo ? (

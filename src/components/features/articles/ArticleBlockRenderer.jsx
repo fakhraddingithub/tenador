@@ -422,10 +422,11 @@ function videoEmbed(url) {
  * عرضِ صفحه را می‌گیرد. فاصله‌ی نوارِ بالا را خودِ Navbar با اسپیسرِ سراسری‌اش
  * می‌گذارد (h-[64px] lg:h-[75px])، پس اینجا هیچ فاصله‌ی دستی‌ای لازم نیست.
  */
-export function ArticleHeaderBlock({ block, headingTag = "h1" }) {
+// title: متنِ تیتر به جای data.title (H1 ِ پنل سئو)؛ alt ِ تصویر همان عنوانِ خودِ بلوک می‌ماند.
+export function ArticleHeaderBlock({ block, headingTag = "h1", headingHidden = false, title = "" }) {
   const data = block?.data || {};
   if (!data.url && !data.title) return null;
-  return <SportHero image={data.url} title={data.title} alt={data.title} headingTag={headingTag} />;
+  return <SportHero image={data.url} title={title || data.title} alt={data.title} headingTag={headingTag} headingHidden={headingHidden} />;
 }
 
 export default function ArticleBlockRenderer({ blocks = [], entities, preview = false, interactive = false }) {

@@ -32,6 +32,7 @@ const fromOverrides = (ov) => ({
   title: ov?.title || "",
   description: ov?.description || "",
   h1: ov?.h1 || "",
+  h1Hidden: ov?.h1Hidden === true,
   focusKeyword: ov?.focusKeyword || "",
   canonical: ov?.canonical || "",
   introBlocks: ov?.introBlocks || [],
@@ -42,6 +43,7 @@ const fromOwnSeo = (seo) => ({
   title: seo?.title || "",
   description: seo?.description || "",
   h1: seo?.h1 || "",
+  h1Hidden: seo?.h1Hidden === true,
   focusKeyword: seo?.focusKeyword || "",
   canonical: shownCanonical(seo?.canonicalUrl),
   introBlocks: [],
@@ -131,7 +133,7 @@ async function write(page, seo, state, actor) {
   if (store.type === "article" || store.type === "articleCategory") {
     const Model = await model(store.type === "article" ? "Article" : "ArticleCategory");
     const $set = {};
-    for (const field of ["title", "description", "h1", "focusKeyword"]) if (seo[field] !== undefined) $set[`seo.${field}`] = seo[field];
+    for (const field of ["title", "description", "h1", "h1Hidden", "focusKeyword"]) if (seo[field] !== undefined) $set[`seo.${field}`] = seo[field];
     if (seo.canonical !== undefined) $set["seo.canonicalUrl"] = seo.canonical;
     if (seo.imageAlts !== undefined && store.type === "article") $set["cover.alt"] = seo.imageAlts[0]?.alt || "";
     if (!Object.keys($set).length) return;

@@ -67,7 +67,7 @@ export default async function ProductPage({ params }) {
     displayPrice: JSON.parse(JSON.stringify(pricing)),
     variants: convertedVariants,
     // فقط آنچه کلاینت لازم دارد (H1 و alt ها)؛ کلمه‌ی کلیدی هرگز به HTML نمی‌رسد.
-    pageSeo: { h1: seo?.h1 || "", imageAlts: seo?.imageAlts || [] },
+    pageSeo: { h1: seo?.h1 || "", h1Hidden: seo?.h1Hidden === true, imageAlts: seo?.imageAlts || [] },
   };
 
   const productHeaderImage =

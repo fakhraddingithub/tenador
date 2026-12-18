@@ -14,7 +14,7 @@ import { buildCategorySportMatch } from "base/utils/categorySportVisibility";
 import { applyProductSportVisibility } from "base/services/categorySportVisibility.service";
 import { applySeoOverrides } from "@/lib/seo/seoFields";
 import { usedListingSeoKey } from "@/lib/seo/seoKeys";
-import { getPageSeo, seoH1, seoImageAlt } from "@/lib/seo/pageSeo";
+import { getPageSeo, seoH1, seoH1Hidden, seoImageAlt } from "@/lib/seo/pageSeo";
 import SeoIntro from "@/components/seo/SeoIntro";
 
 export const revalidate = 3600;
@@ -323,6 +323,7 @@ export default async function UsedProductsByCategoryPage({ params }) {
         filterableAttributes={filterableAttributes}
         heroEyebrow="بازار"
         heroTitle={seoH1(seo, pageTitle)}
+        h1Hidden={seoH1Hidden(seo)}
         heroAlt={seoImageAlt(seo, headerImage || "/images/used-products-hero.jpg")}
         belowContent={<SeoIntro blocks={seo?.introBlocks} />}
         heroSubtitle={`محصولات دست دوم ${category.title} با کارت سلامت معتبر — با اطمینان بخر`}

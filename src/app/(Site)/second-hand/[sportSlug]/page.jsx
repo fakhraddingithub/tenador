@@ -152,7 +152,7 @@ export default async function UsedProductPage({ params }) {
 
   const seo = await getPageSeo(entitySeoKey("usedProduct", raw));
   const product = {
-    pageSeo:      { h1: seo?.h1 || "", imageAlts: seo?.imageAlts || [] },
+    pageSeo:      { h1: seo?.h1 || "", h1Hidden: seo?.h1Hidden === true, imageAlts: seo?.imageAlts || [] },
     _id:          raw._id.toString(),
     name:         raw.name,
     price:        priceInToman,

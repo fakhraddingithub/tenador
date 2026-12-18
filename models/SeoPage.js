@@ -29,6 +29,8 @@ const SeoPageSchema = new mongoose.Schema(
     title: { type: String, trim: true, maxlength: 70, default: "" },
     description: { type: String, trim: true, maxlength: 320, default: "" },
     h1: { type: String, trim: true, maxlength: 200, default: "" },
+    // true = H1 فقط در HTML (sr-only)، تیترِ دیده‌شده از ظاهرِ صفحه برداشته می‌شود. پیش‌فرض: دیده می‌شود.
+    h1Hidden: { type: Boolean, default: false },
     focusKeyword: { type: String, trim: true, maxlength: 100, default: "" },
     canonical: { type: String, trim: true, maxlength: 500, default: "" },
     // متنِ معرفیِ صفحه‌های فهرستی (زیرِ لیست محصولات) — همان بلوک‌های مینی‌مقاله.

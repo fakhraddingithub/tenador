@@ -4,7 +4,7 @@ import ToolSeoContent from "@/components/seo/ToolSeoContent";
 import { matchableCategories } from "@/lib/matchTools";
 import { applySeoOverrides } from "@/lib/seo/seoFields";
 import { pathSeoKey } from "@/lib/seo/seoKeys";
-import { getPageSeo, seoH1 } from "@/lib/seo/pageSeo";
+import { getPageSeo, seoH1, seoH1Hidden } from "@/lib/seo/pageSeo";
 import { metadata as baseMetadata } from "./layout";
 
 export const revalidate = 3600;
@@ -24,7 +24,7 @@ export default async function MatchPage() {
 
   return (
     <>
-      <MatchPageClient categories={categories} h1={seoH1(seo, undefined)} />
+      <MatchPageClient categories={categories} h1={seoH1(seo, undefined)} h1Hidden={seoH1Hidden(seo)} />
       <ToolSeoContent type="match" canonicalPath="/match" />
     </>
   );

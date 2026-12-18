@@ -1,8 +1,8 @@
 "use client";
 import { motion } from "framer-motion";
 
-// h1Override: H1 ِ پنل سئو؛ خالی = نامِ محصول.
-const ProductHeader = ({ name, shortDescription, logo = null, h1Override = "" }) => {
+// h1Override: H1 ِ پنل سئو؛ خالی = نامِ محصول. h1Hidden: «H1 فقط در کد» — نام از ظاهرِ صفحه برداشته می‌شود.
+const ProductHeader = ({ name, shortDescription, logo = null, h1Override = "", h1Hidden = false }) => {
   // تابع هوشمند برای جدا کردن فارسی از انگلیسی و پرانتزها
   const splitName = (text) => {
     if (!text) return { farsi: "", english: "" };
@@ -22,7 +22,11 @@ const ProductHeader = ({ name, shortDescription, logo = null, h1Override = "" })
   return (
     <div className="mb-6 sm:mb-8 md:mb-10 relative rtl text-right" dir="rtl">
       {/* Product Name + Brand logo — یک ردیف */}
-      <div className="mb-4 flex items-start justify-between gap-3 sm:gap-4 md:mb-6">
+      {/* با H1 ِ پنهان، لوگو تنها عضوِ ردیف است و باید همان سمتِ چپ بماند (justify-end در RTL). */}
+      <div className={`mb-4 flex items-start ${h1Hidden ? "justify-end" : "justify-between"} gap-3 sm:gap-4 md:mb-6`}>
+      {h1Hidden ? (
+        <h1 className="sr-only">{h1Override || name}</h1>
+      ) : (
       <motion.h1
         // initial={false} → عنوان با opacity:1 در HTML سرور رندر می‌شود.
         // با initial={{opacity:0}} اگر هیدریشن انجام نشود، عنوان نامرئی می‌ماند.
@@ -59,6 +63,7 @@ const ProductHeader = ({ name, shortDescription, logo = null, h1Override = "" })
           </span>
         )}
       </motion.h1>
+      )}
 
         {logo}
       </div>

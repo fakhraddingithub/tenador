@@ -112,6 +112,7 @@ const UsedProductInfo = ({ product }) => {
       <ProductHeader
         name={name}
         h1Override={product?.pageSeo?.h1}
+        h1Hidden={product?.pageSeo?.h1Hidden === true}
         shortDescription={baseProduct.shortDescription}
         logo={
           baseProduct.brand?.logo ? (

@@ -102,6 +102,24 @@ test("an article page writes the article's own seo, leaving absent fields alone"
   assert.ok(globalThis.__seoRevalidated.includes("articles"));
 });
 
+test("hidden H1: the article store and SeoPage both save it, and the panel reads it back", async () => {
+  let { json } = await resolve("/content/guide/how-to");
+  assert.equal(json.seo.h1Hidden, false, "visible unless chosen");
+  let res = await put({ url: "/content/guide/how-to", version: json.version, seo: { h1Hidden: true } });
+  assert.equal(res.status, 200, JSON.stringify(res.json));
+  assert.equal(res.json.seo.h1Hidden, true);
+  assert.equal((await mongoose.model("Article").findById(ids.article).lean()).seo.h1Hidden, true);
+
+  ({ json } = await resolve("/products/blade"));
+  res = await put({ url: "/products/blade", version: json.version, seo: { h1Hidden: true } });
+  assert.equal(res.status, 200, JSON.stringify(res.json));
+  assert.equal((await resolve("/products/blade")).json.seo.h1Hidden, true);
+
+  const bad = await put({ url: "/products/blade", version: res.json.version, seo: { h1Hidden: "yes" } });
+  assert.equal(bad.status, 400);
+  assert.ok(bad.json.errors.h1Hidden);
+});
+
 test("a collection keeps title/description on the event and the rest in SeoPage", async () => {
   const { json } = await resolve("/collection/summer");
   assert.equal(json.seo.title, "عنوانِ فرم");

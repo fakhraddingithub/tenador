@@ -7,7 +7,7 @@ import { getFirstSport } from "@/lib/sportService";
 import { getCachedRate } from "@/lib/Exchangerate";
 import { applySeoOverrides } from "@/lib/seo/seoFields";
 import { pathSeoKey } from "@/lib/seo/seoKeys";
-import { getPageSeo, seoH1 } from "@/lib/seo/pageSeo";
+import { getPageSeo, seoH1, seoH1Hidden } from "@/lib/seo/pageSeo";
 import SeoIntro from "@/components/seo/SeoIntro";
 
 // هر درخواست رندر می‌شود (داده خودش ۶۰ث کش دارد): پیش‌رندر در بیلد یعنی بیلد به
@@ -45,6 +45,7 @@ export default async function ReadyToShipPage() {
       <SportHero
         image={firstSport?.image}
         title={seoH1(seo, TITLE)}
+        headingHidden={seoH1Hidden(seo)}
         alt={TITLE}
         headerExtra={<ActiveFiltersLine filterableAttributes={filterableAttributes} />}
       />

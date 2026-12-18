@@ -12,6 +12,7 @@ export const SeoSchema = new mongoose.Schema(
     ogImage: { type: String, trim: true, default: "" },
     // ویرایش‌شده در پنل سئو (همان داده، دو فرم): H1 صفحه و کلمه‌ی کلیدی هدف. focusKeyword هرگز خروجی HTML ندارد.
     h1: { type: String, trim: true, maxlength: 200, default: "" },
+    h1Hidden: { type: Boolean, default: false },
     focusKeyword: { type: String, trim: true, maxlength: 100, default: "" },
   },
   { _id: false },

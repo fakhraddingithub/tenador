@@ -15,6 +15,7 @@
  */
 
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import PageH1 from "@/components/common/PageH1";
 import Link from "next/link";
 import CategoryAttributeFilters, { pruneAttributes } from "@/components/features/filters/CategoryAttributeFilters";
 import {
@@ -71,6 +72,7 @@ export default function BrandGroupedView({
   targetAudience = null,
   // پنل سئو: H1 و alt ِ تصویرِ هدر. خالی = متنِ فعلیِ صفحه.
   h1Override = "",
+  h1Hidden = false, // پنل سئو: «H1 فقط در کد»
   heroAlt = undefined,
 }) {
   const cacheKey = buildBrandGroupedViewCacheKey({
@@ -576,10 +578,13 @@ export default function BrandGroupedView({
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent z-10" />
         <div className="absolute inset-0 z-20 flex flex-col justify-center items-center text-center px-4">
-          <h1 className="text-xl md:text-4xl font-bold text-white mb-4 drop-shadow-xl">
+          <PageH1
+            hidden={h1Hidden}
+            className="text-xl md:text-4xl font-bold text-white mb-4 drop-shadow-xl"
+            after={<div className="w-20 h-1 bg-[var(--color-primary)] rounded-full mb-4" />}
+          >
             {h1Override || headTitle}
-          </h1>
-          <div className="w-20 h-1 bg-[var(--color-primary)] rounded-full mb-4" />
+          </PageH1>
         </div>
       </div>
 

@@ -11,7 +11,7 @@ import SportHero from "@/components/templates/sports/SportHero";
  * عکسِ پروفایل زیرِ هدر و نیمه‌روی آن (overlap) قرار می‌گیرد.
  */
 // پنل سئو: h1Override متنِ H1، photoAlt alt ِ عکسِ پروفایل (undefined = نامِ ورزشکار).
-export default function AthleteHero({ athlete, h1Override = "", photoAlt = undefined }) {
+export default function AthleteHero({ athlete, h1Override = "", h1Hidden = false, photoAlt = undefined }) {
   const headerImage = athlete.sport?.image || athlete.photo;
 
   return (
@@ -20,6 +20,7 @@ export default function AthleteHero({ athlete, h1Override = "", photoAlt = undef
         image={headerImage}
         title={h1Override || athlete.title}
         alt={athlete.title}
+        headingHidden={h1Hidden}
       />
 
       {/* relative z-30: لایه‌های داخلیِ SportHero موقعیت‌دار و z-10/z-20 هستند؛

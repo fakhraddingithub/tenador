@@ -44,6 +44,7 @@ function sanitizeSeo(value) {
     // فیلدهای پنل سئو: فرم مقاله آن‌ها را نشان نمی‌دهد ولی با spread برمی‌گرداند؛
     // اگر اینجا نباشند، هر ذخیره‌ی فرم مقاله آن‌ها را پاک می‌کرد.
     h1: text(seo.h1, 200),
+    h1Hidden: seo.h1Hidden === true,
     focusKeyword: text(seo.focusKeyword, 100),
   };
 }

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import PageH1 from '@/components/common/PageH1';
 import ToolCategoryCard, { toolCategoryTitle } from '@/components/common/ToolCategoryCard';
 import { FiSearch, FiX, FiCheckCircle, FiTrash2 } from 'react-icons/fi';
 import {
@@ -25,7 +26,7 @@ import { MdDescription } from 'react-icons/md';
 // پالت رنگی برای کارت محصولات (استفاده از رنگ های تم شما به عنوان پایه)
 const PRODUCT_COLORS = ['#aa4725', '#ffbf00', '#0ea5e9', '#10b981', '#8b5cf6'];
 
-export default function ComparePageClient({ initialCategories, h1 = 'مقایسه تخصصی محصولات' }) {
+export default function ComparePageClient({ initialCategories, h1 = 'مقایسه تخصصی محصولات', h1Hidden = false }) {
     const [query, setQuery] = useState('');
     const [results, setResults] = useState([]);
     const [isSearching, setIsSearching] = useState(false);
@@ -140,7 +141,7 @@ export default function ComparePageClient({ initialCategories, h1 = 'مقایس�
             >
                 {selectedProducts.length === 0 && !lockedCategory && (
                     <div className="text-center mb-8 space-y-3 opacity-100 transition-opacity duration-500">
-                        <h1 className="text-2xl leading-relaxed sm:text-4xl sm:leading-normal font-bold text-[var(--color-primary)]">{h1}</h1>
+                        <PageH1 hidden={h1Hidden} className="text-2xl leading-relaxed sm:text-4xl sm:leading-normal font-bold text-[var(--color-primary)]">{h1}</PageH1>
                         <p className="text-neutral-500 leading-7 max-w-2xl mx-auto">
                             نام اولین محصول را جستجو کنید یا یکی از دسته‌بندی‌های زیر را برای شروع مقایسه انتخاب کنید
                         </p>

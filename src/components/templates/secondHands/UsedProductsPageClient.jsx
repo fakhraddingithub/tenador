@@ -1,6 +1,7 @@
 'use client';
 
 import ResponsiveImage from "@/components/common/ResponsiveImage";
+import PageH1 from "@/components/common/PageH1";
 
 import { matchesSearch } from "@/lib/search";
 import { useState, useMemo, useEffect, useRef } from 'react';
@@ -31,6 +32,7 @@ export default function UsedProductsPageClient({
   filterableAttributes = [],
   heroEyebrow = 'بازار',
   heroTitle = 'دست دوم',
+  h1Hidden = false, // پنل سئو: «H1 فقط در کد»
   heroSubtitle = 'تجهیزات ورزشی کارکرده با کارت سلامت معتبر — با اطمینان بخر',
   belowHero = null,
   // پنل سئو: متنِ معرفی زیرِ فهرست، و alt ِ تصویرِ هدر (undefined = alt فعلی).
@@ -152,10 +154,13 @@ export default function UsedProductsPageClient({
           <span className="text-[var(--color-secondary)] font-bold mb-2 tracking-[0.2em] text-sm uppercase flex items-center gap-2">
             <FiTag size={14} /> {heroEyebrow}
           </span>
-          <h1 className="text-4xl md:text-5xl font-bold text-white mb-3 drop-shadow-xl">
+          <PageH1
+            hidden={h1Hidden}
+            className="text-4xl md:text-5xl font-bold text-white mb-3 drop-shadow-xl"
+            after={<div className="w-16 h-1 bg-[var(--color-primary)] rounded-full mb-3" />}
+          >
             {heroTitle}
-          </h1>
-          <div className="w-16 h-1 bg-[var(--color-primary)] rounded-full mb-3" />
+          </PageH1>
           <p className="text-gray-200 max-w-xl text-sm md:text-base font-medium leading-relaxed opacity-90">
             {heroSubtitle}
           </p>
