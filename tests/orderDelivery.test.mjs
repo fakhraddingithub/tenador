@@ -1,0 +1,96 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import mongoose from "mongoose";
+import { MongoMemoryServer } from "mongodb-memory-server";
+
+const mongo = await MongoMemoryServer.create();
+process.env.MONGODB_URI_WAREHOUSE = mongo.getUri("warehouse");
+const { setOrderDelivery, attachOrderDelivery } = await import("../services/orderDelivery.js");
+const { connectWarehouseDB, getItemTrackingModel, getUsedItemTrackingModel } = await import("../src/lib/warehouseDb.js");
+test.after(async () => {
+  await (await connectWarehouseDB()).close();
+  await mongo.stop();
+});
+
+const order = (fulfillmentStatus, items) => ({ _id: "o", fulfillmentStatus, items });
+const scan = (status, extra = {}) => ({ orderItemIndex: 0, status, ...extra });
+
+test("scanned and manual units are counted; other statuses say nothing", () => {
+  const o = order("PROCESSING", [
+    { product: "a", quantity: 5, manualTracking: [{ status: "DELIVERED", quantity: 1 }, { status: "IR_WAREHOUSE", quantity: 1 }] },
+    { product: "b", quantity: 2 },
+  ]);
+  setOrderDelivery(o, [scan("DELIVERED"), scan("IN_TRANSIT"), scan("FR_WAREHOUSE"), scan("READY_TO_SHIP", { orderItemIndex: 1 })]);
+  assert.deepEqual(o.items[0].delivery, { quantity: 5, delivered: 2, inTransit: 1 });
+  assert.equal(o.items[1].delivery, undefined);
+});
+
+test("flow selections and used products have their own status", () => {
+  const o = order("PROCESSING", [
+    { product: "a", quantity: 1, flowSelections: [
+      { nodeType: "category", nodeId: "n", selectedProduct: { _id: "s" } },
+      { nodeType: "service", nodeId: "x" },
+    ] },
+    { itemType: "used_product", usedProduct: { _id: "u" }, quantity: 1 },
+  ]);
+  setOrderDelivery(o, [scan("IN_TRANSIT", { flowNodeId: "n" })], [{ usedProductRef: "u", status: "DELIVERED" }]);
+  assert.equal(o.items[0].delivery, undefined);
+  assert.deepEqual(o.items[0].flowSelections[0].delivery, { quantity: 1, delivered: 0, inTransit: 1 });
+  assert.equal(o.items[0].flowSelections[1].delivery, undefined);
+  assert.deepEqual(o.items[1].delivery, { quantity: 1, delivered: 1, inTransit: 0 });
+});
+
+test("unconfirmed and cancelled orders say nothing; a delivered order is delivered without barcodes", () => {
+  for (const status of ["WAITING", "CANCELED"]) {
+    const o = order(status, [{ product: "a", quantity: 1 }]);
+    setOrderDelivery(o, [scan("DELIVERED")]);
+    assert.equal(o.items[0].delivery, undefined);
+  }
+  const o = order("DELIVERED", [{ product: "a", quantity: 3 }]);
+  setOrderDelivery(o);
+  assert.deepEqual(o.items[0].delivery, { quantity: 3, delivered: 3, inTransit: 0 });
+});
+
+test("counts never exceed the ordered quantity", () => {
+  // Old barcodes without a line index match both identical lines.
+  const o = order("PROCESSING", [{ product: "a", quantity: 1 }, { product: "a", quantity: 1 }]);
+  setOrderDelivery(o, [{ productRef: "a", status: "DELIVERED" }, { productRef: "a", status: "IN_TRANSIT" }]);
+  for (const item of o.items) assert.deepEqual(item.delivery, { quantity: 1, delivered: 1, inTransit: 0 });
+});
+
+test("statuses are read from the warehouse, each order getting only its own", async () => {
+  const conn = await connectWarehouseDB();
+  const id = () => new mongoose.Types.ObjectId();
+  const [a, b, product, usedProduct] = [id(), id(), id(), id()];
+  const record = (tenadorOrderId, status, n) => ({
+    productRef: product, trackingId: `T${n}`, barcode: `B${n}`, currentWarehouse: id(),
+    tenadorOrderId: String(tenadorOrderId), orderItemIndex: 0, status,
+  });
+  await getItemTrackingModel(conn).create([
+    record(a, "DELIVERED", 1), record(a, "IN_TRANSIT", 2), record(b, "FR_WAREHOUSE", 3),
+  ]);
+  await getUsedItemTrackingModel(conn).create({
+    usedProductRef: String(usedProduct), productSnapshot: { name: "u" }, trackingId: "U", barcode: "U", status: "IN_TRANSIT",
+  });
+  const orders = [
+    { ...order("PROCESSING", [
+      { product: { _id: product }, quantity: 3 },
+      { itemType: "used_product", usedProduct: { _id: usedProduct }, quantity: 1 },
+    ]), _id: a },
+    { ...order("PROCESSING", [{ product: { _id: product }, quantity: 1 }]), _id: b },
+  ];
+  await attachOrderDelivery(orders);
+  assert.deepEqual(orders[0].items[0].delivery, { quantity: 3, delivered: 1, inTransit: 1 });
+  assert.deepEqual(orders[0].items[1].delivery, { quantity: 1, delivered: 0, inTransit: 1 });
+  assert.equal(orders[1].items[0].delivery, undefined);
+});
+
+test("every order status of the model has a customer label", async () => {
+  const { default: Order } = await import("../models/Order.js");
+  const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+  const map = read("../src/components/modules/payments/constants.js").match(/FULFILLMENT_STATUS = \{([\s\S]*?)\n\}/)[1];
+  const labelled = [...map.matchAll(/^\s*([A-Z_]+):/gm)].map((m) => m[1]);
+  assert.deepEqual(labelled.sort(), [...Order.schema.path("fulfillmentStatus").enumValues].sort());
+  assert.match(read("../src/components/modules/orders/index.jsx"), /import \{ FULFILLMENT_STATUS \} from '@\/components\/modules\/payments\/constants'/);
+});

@@ -1,5 +1,6 @@
 "use client";
 
+import DeliveryStatus from "./DeliveryStatus";
 import FlowProductIdentity from "./FlowProductIdentity";
 import { FiSettings, FiTag, FiLayers } from "react-icons/fi";
 
@@ -136,6 +137,8 @@ export default function OrderFlowSelectionsView({ flowSelections }) {
                 ) : (
                   <FlowProductIdentity name={productName} variantLabel={sel.selectedVariantLabel} />
                 )}
+                {/* فقط در داشبورد مشتری پر می‌شود (services/orderDelivery.js) */}
+                <DeliveryStatus delivery={sel.delivery} />
               </div>
 
               {/* افزوده‌ی قیمت */}

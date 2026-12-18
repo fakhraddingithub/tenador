@@ -16,6 +16,7 @@ import UsedProduct from "base/models/UsedProduct";
 import Product from "base/models/Product";
 import Variant from "base/models/Variant";
 import User from "base/models/User";
+import { attachOrderDelivery } from "base/services/orderDelivery";
 
 async function getUserFromToken() {
   const cookieStore = await cookies();
@@ -80,6 +81,8 @@ export async function GET() {
       })
       .sort({ createdAt: -1 })
       .lean();
+
+    await attachOrderDelivery(orders);
 
     const normalizedOrders = orders.map((order) => {
       const normalizedItems = order.items.map((item) => {

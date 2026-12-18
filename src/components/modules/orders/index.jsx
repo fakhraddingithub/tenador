@@ -3,7 +3,7 @@
 import { couponDisplayCode } from "@/lib/couponLabel";
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  FaShoppingBag, FaTruck, FaCheckCircle, FaTimesCircle,
+  FaShoppingBag, FaCheckCircle, FaTimesCircle,
   FaClock, FaSpinner, FaTrash, FaReceipt, FaMapMarkerAlt,
   FaTimes, FaChevronDown, FaStar
 } from 'react-icons/fa'
@@ -12,8 +12,10 @@ import { useState, useEffect } from 'react'
 import { toast } from 'react-toastify'
 import Swal from 'sweetalert2'
 import OrderFlowSelectionsView from '@/components/order/OrderFlowSelectionsView'
+import DeliveryStatus from '@/components/order/DeliveryStatus'
 import VariantSummary from '@/components/order/VariantSummary'
 import DownloadInvoiceButton from '@/components/order/DownloadInvoiceButton'
+import { FULFILLMENT_STATUS } from '@/components/modules/payments/constants'
 import ReviewModal from './ReviewModal'
 
 // وضعیت‌های سفارش که اجازه‌ی ثبت نظر می‌دهند (مطابق enum مدل Order)
@@ -67,14 +69,6 @@ const PAYMENT_STATUS = {
   PAID:            { label: 'پرداخت شده',        color: 'bg-green-50 text-green-600 border-green-200',  icon: FaCheckCircle },
 }
 
-const FULFILLMENT_STATUS = {
-  PENDING:    { label: 'در انتظار',      color: 'text-gray-500' },
-  PROCESSING: { label: 'در حال پردازش', color: 'text-blue-600' },
-  SHIPPED:    { label: 'ارسال شده',      color: 'text-purple-600' },
-  DELIVERED:  { label: 'تحویل شده',     color: 'text-green-600' },
-  CANCELLED:  { label: 'لغو شده',       color: 'text-red-500' },
-}
-
 const PAYMENT_METHOD = {
   ONLINE:       'پرداخت آنلاین',
   BANK_RECEIPT: 'فیش بانکی',
@@ -86,7 +80,7 @@ const PAYMENT_METHOD = {
 function OrderDetailModal({ order, onClose, isStore = false }) {
   const addressSnap = order.address?.snapshot ?? {}
   const payStatus   = PAYMENT_STATUS[order.paymentStatus] ?? PAYMENT_STATUS.UNPAID
-  const fulStatus   = FULFILLMENT_STATUS[order.fulfillmentStatus] ?? FULFILLMENT_STATUS.PENDING
+  const fulStatus   = FULFILLMENT_STATUS[order.fulfillmentStatus] ?? FULFILLMENT_STATUS.WAITING
   const PayIcon     = payStatus.icon
 
   // ─── وضعیت یورو (فقط برای کاربران «فروشگاه») — مستقل از تومان ───
@@ -142,7 +136,7 @@ function OrderDetailModal({ order, onClose, isStore = false }) {
                 <PayIcon className="text-[11px]" />
                 {payStatus.label}
               </span>
-              <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-gray-50 border border-gray-200 ${fulStatus.color}`}>
+              <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-gray-50 border border-gray-200 ${fulStatus.accent}`}>
                 {fulStatus.label}
               </span>
               <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-gray-50 border border-gray-200 text-gray-600">
@@ -194,6 +188,7 @@ function OrderDetailModal({ order, onClose, isStore = false }) {
                             />
                           </div>
                         )}
+                        <DeliveryStatus delivery={item.delivery} />
                         {item.flowSelections?.length > 0 && (
                           <OrderFlowSelectionsView flowSelections={item.flowSelections} />
                         )}
@@ -335,7 +330,7 @@ function OrderDetailModal({ order, onClose, isStore = false }) {
 function OrderCard({ order, onDelete, onViewDetail, reviewedIds, onReview, isStore = false }) {
   const [expanded, setExpanded] = useState(false)
   const payStatus = PAYMENT_STATUS[order.paymentStatus] ?? PAYMENT_STATUS.UNPAID
-  const fulStatus = FULFILLMENT_STATUS[order.fulfillmentStatus] ?? FULFILLMENT_STATUS.PENDING
+  const fulStatus = FULFILLMENT_STATUS[order.fulfillmentStatus] ?? FULFILLMENT_STATUS.WAITING
   const PayIcon   = payStatus.icon
   const canDelete = order.paymentStatus === 'UNPAID'
   const previewItems = order.items?.slice(0, 3) ?? []
@@ -399,7 +394,7 @@ function OrderCard({ order, onDelete, onViewDetail, reviewedIds, onReview, isSto
             <PayIcon className="text-[10px]" />
             {payStatus.label}
           </span>
-          <span className={`text-[11px] font-medium ${fulStatus.color}`}>
+          <span className={`text-[11px] font-medium ${fulStatus.accent}`}>
             {fulStatus.label}
           </span>
         </div>
@@ -429,6 +424,7 @@ function OrderCard({ order, onDelete, onViewDetail, reviewedIds, onReview, isSto
                       {variantSummaryText(item)}
                     </p>
                   )}
+                  <DeliveryStatus delivery={item.delivery} />
                   <OrderFlowSelectionsView flowSelections={item.flowSelections} />
                   <p className="text-[10px] text-gray-400 mt-0.5">× {item.quantity}</p>
                   {/* قیمت یوروییِ قلم — فقط «فروشگاه» و فقط اگر ادمین ثبتش کرده باشد */}
@@ -514,14 +510,6 @@ function OrderCard({ order, onDelete, onViewDetail, reviewedIds, onReview, isSto
               <MdOutlinePayment className="text-sm" />
               {order.paymentStatus === 'PARTIALLY_PAID' ? 'ادامه پرداخت' : 'پرداخت'}
             </a>
-          )}
-
-          {/* پیگیری ارسال */}
-          {order.fulfillmentStatus === 'SHIPPED' && (
-            <button className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-[6px] border border-purple-200 text-purple-600 hover:bg-purple-50 transition-colors">
-              <FaTruck className="text-[10px]" />
-              پیگیری
-            </button>
           )}
         </div>
 

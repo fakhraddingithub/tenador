@@ -658,6 +658,15 @@ approve modal for it, so the real amount, EUR and order status go through the ex
 that modal leaves the receipt pending. Refused (like the customer route) for canceled, PAID or fully covered orders.
 `npm run test:admin-order-receipt`.
 
+### Item delivery status in the customer's orders
+
+`GET /api/orders` puts `delivery: { quantity, delivered, inTransit }` on each line and each flow-selected product
+(`services/orderDelivery.js`, shown by `DeliveryStatus`). It counts scanned barcodes and manual quantities through the
+admin's own `lineTracking`. `DELIVERED` → delivered, `IN_TRANSIT`/`CUSTOMS_HOLD` → in transit, anything else writes
+nothing. Unconfirmed (`WAITING`) and canceled orders never get it; a `DELIVERED` order counts every unit as delivered,
+barcode or not. If the warehouse DB fails or takes over 4s, the orders still load, without statuses.
+`npm run test:order-delivery`.
+
 ### Order address printing (sender addresses)
 
 "چاپ برگه آدرس" on the admin order screen → `SenderAddressModal` (pick/add/edit/delete a
