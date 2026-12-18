@@ -614,6 +614,7 @@ export default function Navbar({ navData: initialNavData = [] }) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   const desktopSearchRef = useRef(null);
+  const desktopSearchToggleRef = useRef(null);
   const mobileSearchRef = useRef(null);
   const debounceRef = useRef(null);
 
@@ -652,6 +653,7 @@ useEffect(() => {
     const handler = (e) => {
       const isInsideSearch =
         desktopSearchRef.current?.contains(e.target) ||
+        desktopSearchToggleRef.current?.contains(e.target) ||
         mobileSearchRef.current?.contains(e.target);
 
       if (!isInsideSearch) {
@@ -760,45 +762,39 @@ useEffect(() => {
               ))}
             </div>
 
-            {/* User + Cart */}
-            <div className="flex items-center gap-3 flex-shrink-0">
-              {/* Search: ذره‌بین کنار دکمه‌ی کاربر؛ با کلیک، کادر با انیمیشن نرم باز می‌شود */}
-              <div className="relative flex items-center gap-2" ref={desktopSearchRef}>
-                <AnimatePresence initial={false}>
-                  {isSearchOpen && (
-                    <motion.div
-                      key="desktop-search"
-                      initial={{ width: 0, opacity: 0 }}
-                      animate={{ width: 320, opacity: 1 }}
-                      exit={{ width: 0, opacity: 0 }}
-                      transition={{ duration: 0.3, ease: "easeOut" }}
-                      className="overflow-hidden"
-                    >
-                      <input
-                        type="search"
-                        autoFocus
-                        placeholder="جستجو در محصولات..."
-                        value={searchQuery}
-                        onChange={(e) => handleSearch(e.target.value)}
-                        onFocus={() =>
-                          searchQuery.length >= 2 && setShowSearchDropdown(true)
-                        }
-                        className="h-10 w-[320px] rounded-[var(--radius)] border border-white/20 bg-white/10 px-3 text-sm text-white placeholder:text-gray-400 outline-none transition-colors focus:border-[#aa4725]/50 [&::-webkit-search-cancel-button]:hidden"
-                      />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-                <IconButton
-                  ariaLabel={isSearchOpen ? "بستن جستجو" : "جستجو"}
-                  onClick={() => {
-                    if (isSearchOpen) closeSearch();
-                    setIsSearchOpen(!isSearchOpen);
-                  }}
-                  className="bg-transparent border-white hover:bg-white text-white hover:text-black transition-all"
-                  variant="outline"
-                >
-                  {isSearchOpen ? <FiX size={20} /> : <FiSearch size={20} />}
-                </IconButton>
+            {/* Search: با کلیکِ ذره‌بین، کادر از وسطِ نوبار به اندازه‌ی کامل باز می‌شود */}
+            <div
+              className="relative flex flex-grow max-w-xl justify-center"
+              ref={desktopSearchRef}
+            >
+              <AnimatePresence initial={false}>
+                {isSearchOpen && (
+                  <motion.div
+                    key="desktop-search"
+                    initial={{ width: "0%", opacity: 0, scale: 0.96 }}
+                    animate={{ width: "100%", opacity: 1, scale: 1 }}
+                    exit={{ width: "0%", opacity: 0, scale: 0.96 }}
+                    transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                    className="relative overflow-hidden"
+                  >
+                    <FiSearch
+                      size={18}
+                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-white"
+                    />
+                    <input
+                      type="search"
+                      autoFocus
+                      placeholder="جستجو در محصولات..."
+                      value={searchQuery}
+                      onChange={(e) => handleSearch(e.target.value)}
+                      onFocus={() =>
+                        searchQuery.length >= 2 && setShowSearchDropdown(true)
+                      }
+                      className="w-full rounded-[var(--radius)] border border-white/20 bg-white/10 px-4 py-3 pr-11 text-white placeholder:text-gray-400 transition-all duration-300 focus:border-[#aa4725] focus:outline-none focus:ring-1 focus:ring-[#aa4725] [&::-webkit-search-cancel-button]:hidden"
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
                 {isSearchOpen && showSearchDropdown && (
                   <div className="absolute top-full right-0 left-0 mt-2 bg-[#20232ae6] border border-white/10 rounded-[var(--radius)] shadow-2xl z-[200]">
@@ -823,6 +819,22 @@ useEffect(() => {
                     )}
                   </div>
                 )}
+            </div>
+
+            {/* User + Cart */}
+            <div className="flex items-center gap-3 flex-shrink-0">
+              <div ref={desktopSearchToggleRef}>
+                <IconButton
+                  ariaLabel={isSearchOpen ? "بستن جستجو" : "جستجو"}
+                  onClick={() => {
+                    if (isSearchOpen) closeSearch();
+                    setIsSearchOpen(!isSearchOpen);
+                  }}
+                  className="bg-transparent border-white hover:bg-white text-white hover:text-black transition-all"
+                  variant="outline"
+                >
+                  {isSearchOpen ? <FiX size={20} /> : <FiSearch size={20} />}
+                </IconButton>
               </div>
 
               {user ? (
