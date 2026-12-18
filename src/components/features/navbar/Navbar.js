@@ -15,7 +15,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import { HiOutlineViewGrid } from "react-icons/hi";
 import Image from "next/image";
 import Link from "next/link";
-import Input from "@/components/ui/Input";
 import IconButton from "@/components/ui/IconButton";
 import Button from "@/components/ui/Button";
 import CartDrawer from "@/components/features/cartDrawer/CartDrawer";
@@ -30,8 +29,16 @@ import {
   withQueryParams,
 } from "@/lib/navbarAudience";
 
+// صفحه‌های اطلاعاتی — دسکتاپ کنار «جمعه بازار»، موبایل یک ردیف زیرِ کارتِ آن
+const PAGE_LINKS = [
+  { id: 2, label: "بلاگ", href: "/content" },
+  { id: 3, label: "درباره ما", href: "/about" },
+  { id: 4, label: "تماس با ما", href: "/contact" },
+];
+
 const NAVIGATION_ITEMS = [
   { id: 1, label: "جمعه بازار", href: "/second-hand" },
+  ...PAGE_LINKS,
 ];
 
 // آیکون برند/دسته را به صورت ماسک با رنگ متن (سفید) نمایش می‌دهد
@@ -558,6 +565,18 @@ function MobileCategoryDrawer({ navData, onClose, selectedAudience, onSelectAudi
             <span className="text-[#aa4725] text-sm font-bold">جمعه بازار</span>
             <FiShoppingCart size={18} className="text-[#aa4725]" />
           </Link>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {PAGE_LINKS.map((item) => (
+              <Link
+                key={item.id}
+                href={item.href}
+                onClick={onClose}
+                className="flex min-h-10 items-center justify-center rounded-[6px] border border-white/10 bg-white/5 px-2 py-2 text-center text-xs font-bold text-gray-300 transition-colors hover:border-[#aa4725]/50 hover:text-[#aa4725]"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </div>
         </div>
         </div>
       </motion.div>
@@ -591,8 +610,8 @@ export default function Navbar({ navData: initialNavData = [] }) {
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
-  // موبایل: باز بودن سرچ‌بارِ درون‌خطی (کل ردیف نوبار را موقتاً جایگزین می‌کند)
-  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
+  // باز بودن سرچ‌بار — موبایل: کل ردیف نوبار را جایگزین می‌کند؛ دسکتاپ: کنار ذره‌بین باز می‌شود
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   const desktopSearchRef = useRef(null);
   const mobileSearchRef = useRef(null);
@@ -638,7 +657,7 @@ useEffect(() => {
       if (!isInsideSearch) {
         setShowSearchDropdown(false);
         // کلیک بیرون از سرچ‌بار/دراپ‌داون → بستن سرچ‌بارِ موبایل هم
-        setIsMobileSearchOpen(false);
+        setIsSearchOpen(false);
       }
     };
     document.addEventListener("pointerdown", handler, true);
@@ -741,35 +760,47 @@ useEffect(() => {
               ))}
             </div>
 
-            {/* Search */}
-            <div className="flex-grow max-w-xl" ref={desktopSearchRef}>
-              <div className="relative">
-                <Input
-                  className="rounded-[var(--radius)] bg-white/10 border-white/20 pl-11 text-white placeholder:text-gray-400 [&::-webkit-search-cancel-button]:hidden"
-                  type="search"
-                  placeholder="جستجو در محصولات..."
-                  value={searchQuery}
-                  onChange={(e) => handleSearch(e.target.value)}
-                  onFocus={() =>
-                    searchQuery.length >= 2 && setShowSearchDropdown(true)
-                  }
-                  icon={<FiSearch size={18} className="text-white" />}
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    aria-label="پاک کردن جستجو"
-                    onClick={() => {
-                      handleSearch("");
-                      desktopSearchRef.current?.querySelector("input")?.focus();
-                    }}
-                    className="absolute left-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[6px] text-white hover:bg-white/10"
-                  >
-                    <FiX size={20} />
-                  </button>
-                )}
+            {/* User + Cart */}
+            <div className="flex items-center gap-3 flex-shrink-0">
+              {/* Search: ذره‌بین کنار دکمه‌ی کاربر؛ با کلیک، کادر با انیمیشن نرم باز می‌شود */}
+              <div className="relative flex items-center gap-2" ref={desktopSearchRef}>
+                <AnimatePresence initial={false}>
+                  {isSearchOpen && (
+                    <motion.div
+                      key="desktop-search"
+                      initial={{ width: 0, opacity: 0 }}
+                      animate={{ width: 320, opacity: 1 }}
+                      exit={{ width: 0, opacity: 0 }}
+                      transition={{ duration: 0.3, ease: "easeOut" }}
+                      className="overflow-hidden"
+                    >
+                      <input
+                        type="search"
+                        autoFocus
+                        placeholder="جستجو در محصولات..."
+                        value={searchQuery}
+                        onChange={(e) => handleSearch(e.target.value)}
+                        onFocus={() =>
+                          searchQuery.length >= 2 && setShowSearchDropdown(true)
+                        }
+                        className="h-10 w-[320px] rounded-[var(--radius)] border border-white/20 bg-white/10 px-3 text-sm text-white placeholder:text-gray-400 outline-none transition-colors focus:border-[#aa4725]/50 [&::-webkit-search-cancel-button]:hidden"
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+                <IconButton
+                  ariaLabel={isSearchOpen ? "بستن جستجو" : "جستجو"}
+                  onClick={() => {
+                    if (isSearchOpen) closeSearch();
+                    setIsSearchOpen(!isSearchOpen);
+                  }}
+                  className="bg-transparent border-white hover:bg-white text-white hover:text-black transition-all"
+                  variant="outline"
+                >
+                  {isSearchOpen ? <FiX size={20} /> : <FiSearch size={20} />}
+                </IconButton>
 
-                {showSearchDropdown && (
+                {isSearchOpen && showSearchDropdown && (
                   <div className="absolute top-full right-0 left-0 mt-2 bg-[#20232ae6] border border-white/10 rounded-[var(--radius)] shadow-2xl z-[200]">
                     {isSearching ? (
                       <p className="text-center text-gray-400 text-sm py-6">
@@ -793,10 +824,7 @@ useEffect(() => {
                   </div>
                 )}
               </div>
-            </div>
 
-            {/* User + Cart */}
-            <div className="flex items-center gap-3 flex-shrink-0">
               {user ? (
                 <Link href="/p-user">
                   <Button
@@ -846,7 +874,7 @@ useEffect(() => {
 
         {/* ===== MOBILE ===== */}
         <div className="lg:hidden flex h-full items-center container mx-auto px-4">
-          {isMobileSearchOpen ? (
+          {isSearchOpen ? (
             /* حالت جستجو: سرچ‌بار درون‌خطی جایگزین کل ردیف نوبار می‌شود */
             <div className="relative w-full" ref={mobileSearchRef}>
               <FiSearch
@@ -867,7 +895,7 @@ useEffect(() => {
               <button
                 type="button"
                 onClick={() => {
-                  setIsMobileSearchOpen(false);
+                  setIsSearchOpen(false);
                   closeSearch();
                 }}
                 aria-label="بستن جستجو"
@@ -889,7 +917,7 @@ useEffect(() => {
                           product={p}
                           onClick={() => {
                             closeSearch();
-                            setIsMobileSearchOpen(false);
+                            setIsSearchOpen(false);
                           }}
                         />
                       ))}
@@ -935,7 +963,7 @@ useEffect(() => {
               <button
                 type="button"
                 className={mobileActionButtonClass}
-                onClick={() => setIsMobileSearchOpen(true)}
+                onClick={() => setIsSearchOpen(true)}
                 aria-label="جستجو"
               >
                 <FiSearch size={21} className="text-white" />
