@@ -614,7 +614,6 @@ export default function Navbar({ navData: initialNavData = [] }) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   const desktopSearchRef = useRef(null);
-  const desktopSearchToggleRef = useRef(null);
   const mobileSearchRef = useRef(null);
   const debounceRef = useRef(null);
 
@@ -653,7 +652,6 @@ useEffect(() => {
     const handler = (e) => {
       const isInsideSearch =
         desktopSearchRef.current?.contains(e.target) ||
-        desktopSearchToggleRef.current?.contains(e.target) ||
         mobileSearchRef.current?.contains(e.target);
 
       if (!isInsideSearch) {
@@ -762,20 +760,25 @@ useEffect(() => {
               ))}
             </div>
 
-            {/* Search: با کلیکِ ذره‌بین، کادر از وسطِ نوبار به اندازه‌ی کامل باز می‌شود */}
+            {/* Search: بسته = فقط ذره‌بین کنارِ دکمه‌ی کاربر؛ با کلیک دکمه به وسط جلو می‌آید
+                و کادر (اندازه‌ی کامل) از کنارِ خودِ دکمه جلویش باز می‌شود. کادر از همان ابتدا
+                عرضِ نهایی را دارد و با clip-path آشکار می‌شود، تا جابه‌جاییِ دکمه (layout)
+                یک بار و نرم اندازه‌گیری شود؛ پایینِ clip منفی است تا لیستِ نتایج بریده نشود. */}
             <div
-              className="relative flex flex-grow max-w-xl justify-center"
               ref={desktopSearchRef}
+              className={`relative -ml-3 flex flex-grow items-center gap-2 ${
+                isSearchOpen ? "justify-center" : "justify-end"
+              }`}
             >
-              <AnimatePresence initial={false}>
+              <AnimatePresence initial={false} mode="popLayout">
                 {isSearchOpen && (
                   <motion.div
                     key="desktop-search"
-                    initial={{ width: "0%", opacity: 0, scale: 0.96 }}
-                    animate={{ width: "100%", opacity: 1, scale: 1 }}
-                    exit={{ width: "0%", opacity: 0, scale: 0.96 }}
-                    transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                    className="relative overflow-hidden"
+                    initial={{ clipPath: "inset(0% 100% -1000px 0%)", opacity: 0 }}
+                    animate={{ clipPath: "inset(0% 0% -1000px 0%)", opacity: 1 }}
+                    exit={{ clipPath: "inset(0% 100% -1000px 0%)", opacity: 0 }}
+                    transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                    className="relative w-[min(33rem,calc(100%-3.5rem))]"
                   >
                     <FiSearch
                       size={18}
@@ -792,11 +795,8 @@ useEffect(() => {
                       }
                       className="w-full rounded-[var(--radius)] border border-white/20 bg-white/10 px-4 py-3 pr-11 text-white placeholder:text-gray-400 transition-all duration-300 focus:border-[#aa4725] focus:outline-none focus:ring-1 focus:ring-[#aa4725] [&::-webkit-search-cancel-button]:hidden"
                     />
-                  </motion.div>
-                )}
-              </AnimatePresence>
 
-                {isSearchOpen && showSearchDropdown && (
+                {showSearchDropdown && (
                   <div className="absolute top-full right-0 left-0 mt-2 bg-[#20232ae6] border border-white/10 rounded-[var(--radius)] shadow-2xl z-[200]">
                     {isSearching ? (
                       <p className="text-center text-gray-400 text-sm py-6">
@@ -819,11 +819,15 @@ useEffect(() => {
                     )}
                   </div>
                 )}
-            </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
-            {/* User + Cart */}
-            <div className="flex items-center gap-3 flex-shrink-0">
-              <div ref={desktopSearchToggleRef}>
+              <motion.div
+                layout
+                transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                className="flex-shrink-0"
+              >
                 <IconButton
                   ariaLabel={isSearchOpen ? "بستن جستجو" : "جستجو"}
                   onClick={() => {
@@ -835,7 +839,11 @@ useEffect(() => {
                 >
                   {isSearchOpen ? <FiX size={20} /> : <FiSearch size={20} />}
                 </IconButton>
-              </div>
+              </motion.div>
+            </div>
+
+            {/* User + Cart */}
+            <div className="flex items-center gap-3 flex-shrink-0">
 
               {user ? (
                 <Link href="/p-user">
