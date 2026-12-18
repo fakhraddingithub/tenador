@@ -13,7 +13,7 @@ const { default: HomeCustomSection } = await import("../models/HomeCustomSection
 const homeLib = await import("../src/lib/homeCustomSections.js");
 const articleValidation = await import("../src/lib/articleValidation.js");
 
-let server, list, one, permissions, revalidated;
+let server, list, one, service, permissions, revalidated;
 
 async function load(path, deps) {
   const context = vm.createContext({ console: { ...console, error() {}, warn() {} }, Date, URL, process, JSON });
@@ -53,6 +53,7 @@ before(async () => {
   };
   list = await load("../src/app/api/admin/home-custom-sections/route.js", deps);
   one = await load("../src/app/api/admin/home-custom-sections/[id]/route.js", deps);
+  service = await load("../services/homeCustomSections.service.js", { ...deps, "next/cache": { unstable_cache: (fn) => fn } });
 }, { timeout: 180000 });
 
 beforeEach(async () => {
@@ -120,4 +121,20 @@ test("reorder within a slot, GET, delete, unknown id", async () => {
   assert.equal((await one.DELETE(req(), ctx(a))).status, 200);
   assert.equal((await one.GET(req(), ctx(a))).status, 404);
   assert.equal((await one.GET(req(), ctx("not-an-id"))).status, 404);
+});
+
+test("the homepage read returns what the page renders: enabled, non-empty, in order", async () => {
+  const make = async (name, position, enabled, blocks) => {
+    const id = (await list.POST(req({ name, position }))).body.section._id;
+    await one.PUT(req({ enabled, blocks }), ctx(id));
+    return id;
+  };
+  const shown = await make("نمایش", "afterHero", true, [paragraph("p")]);
+  await make("پیش‌نویس", "afterHero", false, [paragraph("p")]);
+  await make("خالی", "afterHero", true, []);
+
+  const grouped = homeLib.groupHomeCustomSections(await service.getHomeCustomSections());
+  assert.deepEqual(Object.keys(grouped), ["afterHero"]);
+  assert.deepEqual(grouped.afterHero.map((section) => String(section._id)), [shown]);
+  assert.equal(grouped.afterHero[0].blocks[0].data.text, "سلام");
 });

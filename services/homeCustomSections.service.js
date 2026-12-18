@@ -11,12 +11,13 @@ import { HOME_CUSTOM_SECTIONS_CACHE_TAG } from "@/lib/homeCustomSections";
 export const getHomeCustomSections = unstable_cache(
   async () => {
     await connectToDB();
+    // بدونِ select: groupHomeCustomSections همان فیلدها (enabled، position…) را دوباره
+    // می‌سنجد؛ یک select که enabled را جا انداخته بود هر سکشنی را پنهان می‌کرد.
     const sections = await HomeCustomSection.find({ enabled: true, "blocks.0": { $exists: true } })
-      .select("position order blocks")
       .sort({ order: 1, createdAt: 1 })
       .lean();
     return JSON.parse(JSON.stringify(sections));
   },
-  ["home-custom-sections-v1"],
+  ["home-custom-sections-v2"],
   { revalidate: 3600, tags: [HOME_CUSTOM_SECTIONS_CACHE_TAG] },
 );
