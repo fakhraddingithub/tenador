@@ -922,6 +922,9 @@ export default function BlockEditor({ value = [], onChange, libraryOpen: openPro
     setSelection([]);
     onChange(next);
   };
+  // ادغام فقط جایی که خودِ بلوکِ ادغام‌شده مجاز است (اسلایدرِ تصویر نه؛ مقاله، متنِ
+  // معرفی و بخشِ «بلوک‌های مقاله» ِ صفحات اطلاع‌رسانی بله).
+  const canMerge = !allow || allow.includes("merged");
   const blocker = mergeBlocker(value, selectedIds);
   const blockerText = {
     few: "دست‌کم دو بلوکِ کنارِ هم را انتخاب کنید.",
@@ -935,7 +938,7 @@ export default function BlockEditor({ value = [], onChange, libraryOpen: openPro
     {/* نوارِ ادغام به body می‌رود و به پایینِ صفحه ثابت می‌شود: کارتِ مینی‌مقاله
         backdrop-blur دارد و position:fixed را در خودش حبس می‌کرد. روی موبایل بالاتر
         می‌نشیند تا نوارِ شناورِ ویرایشگرِ مقاله (پایین-چپ) را نپوشاند. */}
-    {selectedIds.length > 0 && !allow ? <AdminPortal><div role="toolbar" aria-label="ادغام بلوک‌ها" className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex w-[calc(100%-2rem)] max-w-2xl flex-wrap items-center gap-2 border bg-white p-2.5 text-xs shadow-xl md:bottom-[calc(1rem+env(safe-area-inset-bottom))]" style={{ borderColor: "var(--color-primary)", borderRadius: "var(--admin-radius)" }}>
+    {selectedIds.length > 0 && canMerge ? <AdminPortal><div role="toolbar" aria-label="ادغام بلوک‌ها" className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 mx-auto flex w-[calc(100%-2rem)] max-w-2xl flex-wrap items-center gap-2 border bg-white p-2.5 text-xs shadow-xl md:bottom-[calc(1rem+env(safe-area-inset-bottom))]" style={{ borderColor: "var(--color-primary)", borderRadius: "var(--admin-radius)" }}>
       <span className="font-bold">{selectedIds.length.toLocaleString("fa-IR")} بلوک انتخاب شده</span>
       <button type="button" onClick={merge} disabled={Boolean(blocker)} className="inline-flex items-center gap-1.5 px-3 py-1.5 font-bold text-white bg-[var(--color-primary)] disabled:cursor-not-allowed disabled:opacity-40" style={{ borderRadius: "var(--admin-radius)" }}><FiColumns />ادغام در یک بلوک</button>
       <button type="button" onClick={() => setSelection([])} className="px-2 py-1.5 font-bold text-gray-500 hover:text-red-600">لغو انتخاب</button>
@@ -947,7 +950,7 @@ export default function BlockEditor({ value = [], onChange, libraryOpen: openPro
       </button>
     </div> : null}
     <MaybeDndContext enabled={dnd} sensors={sensors} onDragEnd={({ active, over }) => { if (!over || active.id === over.id) return; move(value.findIndex((item) => item.id === active.id), value.findIndex((item) => item.id === over.id)); }}>
-      <SortableContext items={value.map((item) => item.id)} strategy={verticalListSortingStrategy}>{value.map((block, index) => <SortableBlock key={block.id} block={block} index={index} total={value.length} onUpdate={(patch) => onChange(latest.current.map((item) => item.id === block.id ? { ...item, data: { ...item.data, ...patch } } : item))} onStyle={(style) => setBlockKey(block.id, "style", style)} onAppearance={(next) => setBlockKeys(block.id, { style: next.style, layout: next.layout })} onRemove={() => remove(block)} onDuplicate={() => onChange([...value.slice(0, index + 1), cloneWithFreshIds(block), ...value.slice(index + 1)])} onCopy={() => copy(block)} onMove={move} open={!collapsed.has(block.id)} onToggle={() => toggleOpen(block.id)} selectable={!allow} selected={selectedIds.includes(block.id)} onSelect={() => toggleSelected(block.id)} onUnmerge={isMergedBlock(block) ? () => onChange(unmergeBlock(latest.current, block.id)) : undefined} itemLabel={itemLabel} />)}</SortableContext>
+      <SortableContext items={value.map((item) => item.id)} strategy={verticalListSortingStrategy}>{value.map((block, index) => <SortableBlock key={block.id} block={block} index={index} total={value.length} onUpdate={(patch) => onChange(latest.current.map((item) => item.id === block.id ? { ...item, data: { ...item.data, ...patch } } : item))} onStyle={(style) => setBlockKey(block.id, "style", style)} onAppearance={(next) => setBlockKeys(block.id, { style: next.style, layout: next.layout })} onRemove={() => remove(block)} onDuplicate={() => onChange([...value.slice(0, index + 1), cloneWithFreshIds(block), ...value.slice(index + 1)])} onCopy={() => copy(block)} onMove={move} open={!collapsed.has(block.id)} onToggle={() => toggleOpen(block.id)} selectable={canMerge} selected={selectedIds.includes(block.id)} onSelect={() => toggleSelected(block.id)} onUnmerge={isMergedBlock(block) ? () => onChange(unmergeBlock(latest.current, block.id)) : undefined} itemLabel={itemLabel} />)}</SortableContext>
     </MaybeDndContext>
     <div className="flex flex-wrap items-stretch gap-2">
       {/* addGroup رنگِ گروهِ یک بلوک را می‌گیرد (data-block-group → admin-theme.css)؛

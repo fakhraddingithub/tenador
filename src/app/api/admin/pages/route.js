@@ -5,6 +5,7 @@ import PageContent from "base/models/PageContent";
 import { revalidateContent } from "@/lib/revalidate";
 import { PAGE_SLUGS, getPageDefault } from "@/lib/pageDefaults";
 import { getPageForAdmin } from "base/services/pageContent.service";
+import { sanitizePageSections } from "@/lib/pageSectionsValidation";
 
 import requireAdminPermission, { forbidden } from "@/lib/requireAdminPermission";
 import { resolvePagePutPermissions } from "@/lib/apiPermissions";
@@ -89,6 +90,10 @@ export async function PUT(req) {
         { status: 400 }
       );
 
+    // بخشِ «بلوک‌های مقاله» با همان اعتبارسنجِ مقاله؛ خطا یعنی هیچ چیز نوشته نمی‌شود.
+    const { sections, error } = sanitizePageSections(body.sections);
+    if (error) return NextResponse.json({ error }, { status: 400 });
+
     await connectToDB();
 
     // `published` فقط وقتی نوشته می‌شود که صریح آمده باشد؛ در غیر این صورت
@@ -96,7 +101,7 @@ export async function PUT(req) {
     const update = {
       pageSlug: slug,
       title: String(body.title || "").trim(),
-      sections: body.sections,
+      sections,
     };
     if (typeof body.published === "boolean") update.published = body.published;
 

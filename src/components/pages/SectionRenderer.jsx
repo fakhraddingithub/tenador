@@ -16,6 +16,7 @@ import {
 import FaqSection from "./FaqSection";
 import LegalSection from "./LegalSection";
 import ContactSection from "./ContactSection";
+import ArticleBlocksSection from "./ArticleBlocksSection";
 
 export default function SectionRenderer({
   sections = [],
@@ -75,6 +76,8 @@ export default function SectionRenderer({
             return <LegalSection key={key} block={block} accent={accent} />;
           case "contact":
             return <ContactSection key={key} block={block} accent={accent} />;
+          case "articleBlocks":
+            return <ArticleBlocksSection key={key} blocks={block.blocks} />;
           default:
             return null;
         }

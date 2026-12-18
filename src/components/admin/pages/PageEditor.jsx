@@ -13,10 +13,15 @@ import {
   FaChevronDown,
   FaExternalLinkAlt,
   FaSave,
+  FaNewspaper,
 } from "react-icons/fa";
 import FieldEditor from "./FieldEditor";
 import { useAdminPermissions } from "@/components/admin/AdminPermissionProvider";
-import { BLOCK_TYPES, BLOCK_TYPE_LIST, createEmptyBlock } from "./blockSchema";
+import BlockEditor from "@/components/admin/articles/BlockEditor";
+import { BLOCK_TYPES, BLOCK_TYPE_LIST, createEmptyBlock, genId } from "./blockSchema";
+import { PAGE_ARTICLE_BLOCK_TYPES, PAGE_ARTICLE_SECTION, isPageArticleSection } from "@/lib/pageArticleBlocks";
+
+const ARTICLE_SECTION_LABEL = "بلوک‌های مقاله";
 
 export default function PageEditor({ slug }) {
   // صفحه با pages.edit باز می‌شود؛ *تغییرِ* وضعیتِ انتشار کلیدِ جدا دارد.
@@ -29,6 +34,8 @@ export default function PageEditor({ slug }) {
   const [sections, setSections] = useState([]);
   const [openBlock, setOpenBlock] = useState(0);
   const [addOpen, setAddOpen] = useState(false);
+  // کتابخانه‌ی بلوکِ مقاله برای بخشی که تازه با «استفاده از بلوک‌های مقالات» ساخته شد.
+  const [libraryFor, setLibraryFor] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -82,6 +89,16 @@ export default function PageEditor({ slug }) {
     setSections((s) => [...s, block]);
     setOpenBlock(sections.length);
     setAddOpen(false);
+  };
+
+  // یک بخشِ «بلوک‌های مقاله» می‌سازد و کتابخانه‌ی بلوکِ مقاله را رویش باز می‌کند؛
+  // داخلِ همین بخش هر تعداد بلوکِ مقاله (با همه‌ی تنظیماتش) اضافه می‌شود.
+  const addArticleSection = () => {
+    const block = { id: genId(), type: PAGE_ARTICLE_SECTION, blocks: [] };
+    setSections((s) => [...s, block]);
+    setOpenBlock(sections.length);
+    setAddOpen(false);
+    setLibraryFor(block.id);
   };
 
   const save = async () => {
@@ -185,6 +202,7 @@ export default function PageEditor({ slug }) {
       <div className="space-y-3">
         {sections.map((block, idx) => {
           const def = BLOCK_TYPES[block.type];
+          const isArticle = isPageArticleSection(block);
           const isOpen = openBlock === idx;
           return (
             <div
@@ -203,10 +221,12 @@ export default function PageEditor({ slug }) {
                       color: "var(--color-primary)",
                     }}
                   >
-                    {def?.label || block.type}
+                    {isArticle ? ARTICLE_SECTION_LABEL : def?.label || block.type}
                   </span>
                   <span className="text-sm font-bold text-gray-700 truncate">
-                    {block.title || block.text || ""}
+                    {isArticle
+                      ? `${(block.blocks || []).length.toLocaleString("fa-IR")} بلوک`
+                      : block.title || block.text || ""}
                   </span>
                 </button>
                 <div className="flex items-center gap-1">
@@ -241,6 +261,18 @@ export default function PageEditor({ slug }) {
                     exit={{ height: 0 }}
                     className="overflow-hidden"
                   >
+                    {isArticle ? (
+                      <div className="px-4 pb-5 pt-3 border-t border-gray-100">
+                        <BlockEditor
+                          value={block.blocks || []}
+                          onChange={(blocks) => updateBlock(idx, { blocks })}
+                          allow={PAGE_ARTICLE_BLOCK_TYPES}
+                          libraryOpen={libraryFor === block.id}
+                          onLibraryOpen={(open) => setLibraryFor(open ? block.id : null)}
+                          addLabel="افزودن بلوک مقاله"
+                        />
+                      </div>
+                    ) : (
                     <div className="px-4 pb-5 pt-1 space-y-3.5 border-t border-gray-100">
                       {(def?.fields || []).map((field) => (
                         <FieldEditor
@@ -254,6 +286,7 @@ export default function PageEditor({ slug }) {
                         />
                       ))}
                     </div>
+                    )}
                   </motion.div>
                 ) : null}
               </AnimatePresence>
@@ -264,12 +297,20 @@ export default function PageEditor({ slug }) {
 
       {/* افزودن بلوک */}
       <div className="relative mt-4">
-        <button
-          onClick={() => setAddOpen((v) => !v)}
-          className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl border-2 border-dashed border-gray-300 text-sm font-black text-gray-500 hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition-colors"
-        >
-          <FaPlus size={12} /> افزودن بلوک جدید
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setAddOpen((v) => !v)}
+            className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl border-2 border-dashed border-gray-300 text-sm font-black text-gray-500 hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition-colors"
+          >
+            <FaPlus size={12} /> افزودن بلوک جدید
+          </button>
+          <button
+            onClick={addArticleSection}
+            className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl border-2 border-dashed border-gray-300 text-sm font-black text-gray-500 hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] transition-colors"
+          >
+            <FaNewspaper size={13} /> استفاده از بلوک‌های مقالات
+          </button>
+        </div>
         <AnimatePresence>
           {addOpen ? (
             <motion.div

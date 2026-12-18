@@ -34,6 +34,7 @@
     "test:review-slider": "node --test --test-timeout=180000 tests/reviewSlider.test.mjs",
     "test:home-banners": "node --test --test-timeout=180000 tests/homeBanners.test.mjs",
     "test:block-consolidation": "node --test --test-timeout=180000 tests/blockConsolidation.test.mjs",
+    "test:page-article-blocks": "node --test tests/pageArticleBlocks.test.mjs",
     "test:icon-logo": "node --test --test-timeout=180000 tests/iconLogoBlock.test.mjs",
     "test:block-nesting": "node --test --test-timeout=180000 tests/blockNesting.test.mjs",
     "report:limited-edition-brand-mismatch": "node scripts/reportLimitedEditionBrandMismatch.js",

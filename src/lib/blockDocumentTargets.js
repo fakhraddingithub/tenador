@@ -15,6 +15,8 @@ export const BLOCK_DOCUMENT_TARGETS = [
   { collection: "sports", paths: ["brochure.blocks"] },
   // متنِ معرفیِ صفحه‌های فهرستی در پنل سئو.
   { collection: "seopages", paths: ["introBlocks"] },
+  // صفحات اطلاع‌رسانی: فقط بخش‌های «بلوک‌های مقاله» کلیدِ blocks دارند.
+  { collection: "pagecontents", paths: [], arrayOfObjects: ["sections"] },
 ];
 
 export const getBlockPath = (doc, path) => path.split(".").reduce((value, key) => (value ? value[key] : undefined), doc);
