@@ -30,6 +30,7 @@ import { getApiErrorMessage } from "@/lib/apiClientError";
  *  - `parse`  : از پاسخِ GET، بلوکِ هر بخش و هر وضعیتِ جانبی را بیرون می‌کشد.
  *  - `toBody` : بدنه‌ی PUT را می‌سازد.
  *  - `actions`: دکمه‌های اختصاصیِ هدر (وضعیتِ انتشارِ بروشور) — اختیاری.
+ *  - `allow`  : نوع‌های مجازِ بلوک (مثلاً بدونِ «هدر» در سکشن کاستوم صفحه اصلی).
  */
 const listOf = (value) => (Array.isArray(value) ? value : []);
 const DEFAULT_SECTIONS = [{ key: "blocks" }];
@@ -76,6 +77,7 @@ export default function BlockDocumentEditor({
   toBody = (blocks) => blocks,
   actions = null,
   missingMessage = "محتوا پیدا نشد",
+  allow = null,
 }) {
   const [blocks, setBlocks] = useState(() => Object.fromEntries(sections.map((section) => [section.key, []])));
   const [meta, setMeta] = useState(null);
@@ -213,6 +215,7 @@ export default function BlockDocumentEditor({
           const list = listOf(blocks[section.key]);
           const body = <BlockEditor
             dnd={false}
+            allow={allow}
             value={list}
             onChange={(next) => update(section.key, next)}
             libraryOpen={addBlockOpen === section.key}

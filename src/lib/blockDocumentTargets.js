@@ -17,6 +17,8 @@ export const BLOCK_DOCUMENT_TARGETS = [
   { collection: "seopages", paths: ["introBlocks"] },
   // صفحات اطلاع‌رسانی: فقط بخش‌های «بلوک‌های مقاله» کلیدِ blocks دارند.
   { collection: "pagecontents", paths: [], arrayOfObjects: ["sections"] },
+  // سکشن‌های کاستومِ صفحه اصلی.
+  { collection: "homecustomsections", paths: ["blocks"] },
 ];
 
 export const getBlockPath = (doc, path) => path.split(".").reduce((value, key) => (value ? value[key] : undefined), doc);

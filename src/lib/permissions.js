@@ -423,6 +423,17 @@ const SECTION_DEFINITIONS = [
         ],
       },
       {
+        key: "homeCustomSections",
+        title: "سکشن‌های کاستوم",
+        description: "سکشن‌های ساخته‌شده با بلوک‌های مقاله، در جایگاه دلخواهِ صفحه اصلی",
+        path: "/p-admin/admin-home/custom-sections",
+        api: ["/api/admin/home-custom-sections"],
+        permissions: [
+          { key: "view", title: "مشاهده سکشن‌های کاستوم" },
+          { key: "edit", title: "ساخت، ویرایش و حذف سکشن‌های کاستوم" },
+        ],
+      },
+      {
         key: "footer",
         title: "فوتر سایت",
         description: "متن‌ها، لینک‌ها، اطلاعات تماس و شبکه‌های اجتماعیِ فوتر",
@@ -1091,6 +1102,9 @@ export const ADMIN_ROUTE_PERMISSIONS = {
   // صفحه اصلی سایت
   "/p-admin/admin-home": ["home.view"],
   "/p-admin/admin-home/banners": ["homeBanners.view"],
+  "/p-admin/admin-home/custom-sections": ["homeCustomSections.view"],
+  "/p-admin/admin-home/custom-sections/[id]": ["homeCustomSections.edit"],
+  "/p-admin/admin-home/custom-sections/[id]/preview": ["homeCustomSections.view"],
   "/p-admin/admin-home/featured-articles": ["homeFeaturedArticles.view"],
   "/p-admin/admin-home/product-sliders": ["homeProductSliders.view"],
   "/p-admin/admin-home/roland-garros": ["homeRolandGarros.view"],

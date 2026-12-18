@@ -42,6 +42,7 @@ import "base/models/Comment";
 import "base/models/ContactMessage";
 import "base/models/Coupon";
 import "base/models/PageContent";
+import "base/models/HomeCustomSection";
 import "base/models/DiscountRule";
 import "base/models/ExchangeRate";
 import "base/models/FlashSale";

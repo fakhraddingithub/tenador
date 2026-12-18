@@ -24,6 +24,9 @@ import { applySeoOverrides } from "@/lib/seo/seoFields";
 import { pathSeoKey } from "@/lib/seo/seoKeys";
 import { getPageSeo, seoH1, seoH1Hidden } from "@/lib/seo/pageSeo";
 import PageH1 from "@/components/common/PageH1";
+import HomeCustomSection from "@/components/features/home/HomeCustomSection";
+import { getHomeCustomSections } from "base/services/homeCustomSections.service";
+import { groupHomeCustomSections } from "@/lib/homeCustomSections";
 
 // ISR: داده‌ها با تگ‌های unstable_cache (products/banners/sports/...) کش می‌شوند و
 // بعد از هر تغییرِ ادمین از طریقِ revalidateContent باطل می‌شوند؛ پس نیازی به
@@ -68,6 +71,7 @@ export default async function Home() {
     tickerBrands,
     rolandGarrosBanner,
     featuredArticles,
+    customSections,
   ] =
     await Promise.all([
       getHomeSliderProducts(),
@@ -78,28 +82,44 @@ export default async function Home() {
       getTickerBrands(),
       getHomeRolandGarrosBanner(),
       getHomeFeaturedArticles(),
+      getHomeCustomSections(),
     ]);
   const seo = await getPageSeo(HOME_SEO_KEY);
   const { bestSellers, offers } = homeProducts;
+  // سکشن‌های کاستوم (پنل ← صفحه اصلی سایت ← سکشن‌های کاستوم)، هر کدام در جایگاهِ خودش.
+  const customBySlot = groupHomeCustomSections(customSections);
+  const slot = (key) =>
+    (customBySlot[key] || []).map((section) => <HomeCustomSection key={section._id} section={section} />);
 
   return (
     <>
+      {slot("top")}
       <Hero slides={JSON.parse(JSON.stringify(slides))} />
       {/* اسلایدرِ هیرو تیتر متنی ندارد؛ H1 ِ صفحه همین نوارِ باریک است (متن از پنل سئو). با «فقط در کد» نوار دیده نمی‌شود. */}
       <PageH1 hidden={seoH1Hidden(seo)} className="px-4 py-4 text-center text-lg font-bold text-[var(--color-text)] md:text-2xl">{seoH1(seo, HOME_HEADING)}</PageH1>
+      {slot("afterHero")}
       <BannerSection />
+      {slot("afterBanners")}
       <SportsGrid categories={JSON.parse(JSON.stringify(sports))} />
+      {slot("afterSports")}
       {/* بنرهای مقایسه و تطبیق — دسکتاپ کنار هم، موبایل زیر هم */}
       <div className="grid grid-cols-1 lg:grid-cols-2 items-stretch">
         <ComparisonBanner />
         <MatchBanner />
       </div>
+      {slot("afterToolBanners")}
       <BestSellers products={bestSellers} rate={rate} />
+      {slot("afterBestSellers")}
       <AmazingOffers products={offers} rate={rate} />
+      {slot("afterOffers")}
       <RolandGarros content={rolandGarrosBanner} />
+      {slot("afterRolandGarros")}
       <BrandsTicker brands={tickerBrands} />
+      {slot("afterBrands")}
       <FeaturedArticles articles={featuredArticles} />
+      {slot("afterArticles")}
       <ShowcaseAthletes data={athletes} />
+      {slot("bottom")}
     </>
   );
 }

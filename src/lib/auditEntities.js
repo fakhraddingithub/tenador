@@ -559,6 +559,20 @@ export const AUDIT_ENTITIES = {
     refine: ({ name }) => ({ action: "setting.update", description: `تغییر تنظیمات «${name}»` }),
   },
 
+  HomeCustomSection: {
+    key: "homeCustomSection",
+    label: "سکشن کاستوم صفحه اصلی",
+    priority: 65,
+    name: (doc) => doc?.name || `#${shortId(doc?._id)}`,
+    fields: {
+      name: { label: "نام" },
+      position: { label: "جایگاه" },
+      order: { label: "ترتیب", type: "number" },
+      enabled: { label: "نمایش در سایت", type: "bool" },
+      blocks: { label: "بلوک‌ها" },
+    },
+  },
+
   PageContent: {
     key: "page",
     label: "صفحه",

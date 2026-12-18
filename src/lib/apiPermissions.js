@@ -262,6 +262,16 @@ export const ADMIN_API_PERMISSIONS = {
     GET: "homeRolandGarros.view",
     PUT: "homeRolandGarros.edit",
   },
+  "/admin/home-custom-sections": {
+    GET: "homeCustomSections.view",
+    POST: "homeCustomSections.edit",
+    PATCH: "homeCustomSections.edit",
+  },
+  "/admin/home-custom-sections/[id]": {
+    GET: "homeCustomSections.view",
+    PUT: "homeCustomSections.edit",
+    DELETE: "homeCustomSections.edit",
+  },
   "/admin/footer": { GET: "footer.view", PUT: "footer.edit" },
   "/admin/seo/resolve": { GET: "seo.view" },
   "/admin/seo/page": { PUT: "seo.edit" },

@@ -54,11 +54,10 @@ const HOME_SECTIONS = [
     desc: "انتخاب مقاله منتشرشده برای هر یک از ۸ جایگاه پازل صفحه اصلی.",
   },
   {
-    href: "#",
+    href: "/p-admin/admin-home/custom-sections",
     icon: FiLayers,
-    title: "سایر بخش‌ها",
-    desc: "بلوک‌های اضافی قابل پیکربندی.",
-    disabled: true,
+    title: "سکشن‌های کاستوم",
+    desc: "ساخت سکشن با بلوک‌های مقاله و انتخاب جایگاهش در صفحه اصلی.",
   },
 ];
 
