@@ -9,10 +9,10 @@ function load(file, mocks, globals = {}) {
   const code = ts.transpileModule(readFileSync(new URL('../' + file, import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true },
   }).outputText;
-  const module = { exports: {} };
+  const testModule = { exports: {} };
   new Function('require', 'module', 'exports', ...Object.keys(globals), code)(
-    id => id in mocks ? { __esModule: true, ...mocks[id] } : require(id), module, module.exports, ...Object.values(globals));
-  return module.exports;
+    id => id in mocks ? { __esModule: true, ...mocks[id] } : require(id), testModule, testModule.exports, ...Object.values(globals));
+  return testModule.exports;
 }
 function gateHarness() {
   const events = new Map();
@@ -62,13 +62,14 @@ test('unmount removes all engagement listeners', () => {
 });
 
 const tick = () => new Promise(resolve => setImmediate(resolve));
-function bannerHarness({ existing = null, permission = 'default', dismissed = false, storageThrows = false } = {}) {
+function bannerHarness({ pathname = '/second-hand', existing = null, permission = 'default', dismissed = false, storageThrows = false } = {}) {
   const effects = [], visible = [], requests = [];
   let engage, stopped = 0, registrations = 0, resolveRegistration;
   const registrationPromise = new Promise(resolve => { resolveRegistration = resolve; });
   const registration = { pushManager: { getSubscription: async () => existing } };
   const Notification = { permission };
   const Component = load('src/components/features/push/PushOptInBanner.jsx', {
+    'next/navigation': { usePathname: () => pathname },
     react: { useEffect: fn => effects.push(fn), useState: initial => [initial, value => visible.push(value)] },
     '@/lib/pushEngagement': { waitForPushEngagement: fn => { engage = fn; return () => stopped++; } },
     'react-icons/fi': { FiBell: () => null, FiX: () => null },
@@ -84,6 +85,21 @@ function bannerHarness({ existing = null, permission = 'default', dismissed = fa
   return { cleanup, visible, requests, engage: () => engage?.(), ready: () => resolveRegistration(registration),
     registrations: () => registrations, stopped: () => stopped, Notification };
 }
+test('only the second-hand landing page prompts, while subscriptions still sync elsewhere', async () => {
+  for (const pathname of ['/', '/tennis', '/second-hand/tennis', '/second-hand/tennis/racket']) {
+    const h = bannerHarness({ pathname });
+    assert.equal(h.registrations(), 0);
+    h.ready(); await tick();
+    h.engage();
+    assert.deepEqual(h.visible, []);
+    h.cleanup();
+  }
+  const subscribed = bannerHarness({ pathname: '/', permission: 'granted', existing: { toJSON: () => ({}) } });
+  subscribed.ready(); await tick();
+  assert.equal(subscribed.requests.length, 1);
+  assert.deepEqual(subscribed.visible, []);
+  subscribed.cleanup();
+});
 test('banner waits for both interaction and eligibility in either completion order', async () => {
   for (const earlyInteraction of [false, true]) {
     const h = bannerHarness();

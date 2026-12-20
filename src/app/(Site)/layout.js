@@ -28,7 +28,7 @@ function siteImageFallbackScript(src) {
       const fallbackSrc = ${JSON.stringify(src)};
 
       const applyFallback = (img) => {
-        if (!(img instanceof HTMLImageElement)) return;
+        if (!(img instanceof HTMLImageElement) || img.hasAttribute("data-skip-site-fallback")) return;
 
         const fallbackUrl = new URL(fallbackSrc, window.location.origin).href;
         const currentSrc = img.currentSrc || img.src || "";

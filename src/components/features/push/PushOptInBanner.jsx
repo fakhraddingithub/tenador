@@ -3,8 +3,7 @@
 /**
  * PushOptInBanner
  *
- * بنرِ غیرمزاحمِ درخواستِ اجازهٔ نوتیفیکیشن — سراسریِ سایت (وضعیت سفارش،
- * محصولات دست دوم جدید و مواردِ مشابه).
+ * نمایش درخواست فقط در صفحهٔ اصلی دست دوم، همگام‌سازی اشتراک در کل سایت.
  *
  * رفتار (مطابق Step 5):
  *  - ابتدا پشتیبانی مرورگر و وضعیت اجازه را بررسی می‌کند.
@@ -16,6 +15,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { FiBell, FiX } from 'react-icons/fi';
 import { waitForPushEngagement } from '@/lib/pushEngagement';
 
@@ -35,6 +35,7 @@ function urlBase64ToUint8Array(base64String) {
 }
 
 export default function PushOptInBanner() {
+  const canPrompt = usePathname() === '/second-hand';
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -69,11 +70,14 @@ export default function PushOptInBanner() {
 
       // ۳) اگر اجازه قبلاً رد شده → دیگر نپرس
       if (Notification.permission === 'denied') return;
+      if (!canPrompt && Notification.permission !== 'granted') return;
 
-      stopWaiting = waitForPushEngagement(() => {
-        engaged = true;
-        showWhenReady();
-      });
+      if (canPrompt) {
+        stopWaiting = waitForPushEngagement(() => {
+          engaged = true;
+          showWhenReady();
+        });
+      }
 
       try {
         // ثبتِ Service Worker (در ریشهٔ سایت تا scope کامل داشته باشد)
@@ -108,7 +112,7 @@ export default function PushOptInBanner() {
       cancelled = true;
       stopWaiting();
     };
-  }, []);
+  }, [canPrompt]);
 
   const dismiss = () => {
     try {
@@ -150,7 +154,7 @@ export default function PushOptInBanner() {
     }
   };
 
-  if (!visible) return null;
+  if (!canPrompt || !visible) return null;
 
   return (
     <div

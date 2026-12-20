@@ -3198,8 +3198,8 @@ export default function AdminOrderDetailClient({ orderId }) {
                       {(canSetCurrency || hasItemEur) && (
                         <div className="mt-2 border-t border-dashed border-gray-200 pt-2">
                           {isEurEditing ? (
-                            <div className="flex items-center gap-1.5">
-                              <div className="relative min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap">
+                              <div className="relative min-w-0 basis-full sm:flex-1">
                                 <AdminInput
                                   type="number"
                                   step="any"
