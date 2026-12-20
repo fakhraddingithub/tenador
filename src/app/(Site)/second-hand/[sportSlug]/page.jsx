@@ -46,12 +46,14 @@ export async function generateMetadata({ params }) {
   const { sportSlug: slug } = await params;
   await connectToDB();
   const item = await UsedProduct.findOne(buildLookup(slug))
-    .select("name slug images")
+    .select("name slug images status")
     .populate({ path: "baseProduct", select: "mainImage" })
     .lean();
 
   const name = item?.name || "محصول دست دوم";
-  const description = `خرید ${name} دست دوم با ضمانت اصالت و ارسال سریع از تنادور`;
+  const description = item?.status === "sold"
+    ? `مشخصات و کارت سلامت ${name} دست دوم در تنادور | ناموجود`
+    : `خرید ${name} دست دوم با ضمانت اصالت و ارسال سریع از تنادور`;
   const canonicalSlug = item?.slug || decodeSlug(slug);
   const canonical = `${SITE_URL}/second-hand/${encodeURIComponent(canonicalSlug)}`;
   const rawImage = item?.images?.[0] || item?.baseProduct?.mainImage || null;
@@ -112,14 +114,17 @@ export default async function UsedProductPage({ params }) {
     })
     .lean();
 
-  if (!raw || !raw.baseProduct) notFound();
+  if (!raw || (!raw.baseProduct && raw.status !== "sold")) notFound();
+
+  // بعد از حذف محصول پایه، مشخصات خود کالای فروخته‌شده همچنان قابل مشاهده است.
+  raw.baseProduct ??= { isActive: false };
 
   const rate = await getCachedRate();
   const priceInToman = eurToToman(raw.price, rate);
 
-  const card = await HealthCard.findOne({
-    category: raw.baseProduct.category?._id,
-  }).lean();
+  const card = raw.baseProduct.category?._id
+    ? await HealthCard.findOne({ category: raw.baseProduct.category._id }).lean()
+    : null;
 
   const cardFieldMap = Object.fromEntries(
     (card?.fields || []).map((f) => [f.key, f.label])
@@ -185,7 +190,7 @@ export default async function UsedProductPage({ params }) {
         }
       : null,
     baseProduct: {
-      _id:              raw.baseProduct._id.toString(),
+      _id:              raw.baseProduct._id?.toString() || null,
       name:             raw.baseProduct.name,
       slug:             raw.baseProduct.slug,
       isActive:         raw.baseProduct.isActive !== false,

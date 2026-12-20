@@ -57,7 +57,8 @@ export async function generateMetadata() {
 export default async function UsedProductsPage() {
   await connectToDB();
 
-  const rawProducts = await UsedProduct.find({ status: "available" })
+  const rawProducts = await UsedProduct.find({ status: { $in: ["available", "sold"] } })
+    .select("baseProduct")
     .populate({
       path: "baseProduct",
       select: "category",

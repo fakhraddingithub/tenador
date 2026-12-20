@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect, useRef } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { FiShield, FiTag, FiX } from "react-icons/fi";
 import VerifiedBadge from "@/components/ui/VerifiedBadge";
 import ProductHeader from "@/components/templates/product/ProductHeader";
@@ -16,23 +16,25 @@ const SCORE_STYLE = (s) => {
   return               { color: "text-red-500",   bg: "bg-red-50 border-red-100" };
 };
 
+function subscribeToCart(handler) {
+  window.addEventListener("cartchange", handler);
+  window.addEventListener("cart-changed", handler);
+  return () => {
+    window.removeEventListener("cartchange", handler);
+    window.removeEventListener("cart-changed", handler);
+  };
+}
+
 const UsedProductInfo = ({ product }) => {
   const { _id, name, price, description, overallScore, status, baseProduct, baseVariant, tested } = product;
   const scoreStyle = SCORE_STYLE(overallScore);
 
-  const [inCart, setInCart]           = useState(false);
-  const addToCartWrapperRef           = useRef(null);
-
-  useEffect(() => {
-    setInCart(isUsedInCart(_id));
-    const handler = () => setInCart(isUsedInCart(_id));
-    window.addEventListener("cartchange",   handler);
-    window.addEventListener("cart-changed", handler);
-    return () => {
-      window.removeEventListener("cartchange",   handler);
-      window.removeEventListener("cart-changed", handler);
-    };
-  }, [_id]);
+  const inCart = useSyncExternalStore(
+    subscribeToCart,
+    () => status === "available" && isUsedInCart(_id),
+    () => false,
+  );
+  const addToCartWrapperRef = useRef(null);
 
   // ─── همان انیمیشن پرواز عکس به سبد ───
   const triggerFlyToCartAnimation = () => {
@@ -93,11 +95,9 @@ const UsedProductInfo = ({ product }) => {
     if (inCart) {
       removeUsedFromCart(_id);
       toast.info("محصول از سبد خرید حذف شد");
-      setInCart(false);
     } else {
       addUsedToCart(_id);
       toast.success("محصول به سبد خرید اضافه شد");
-      setInCart(true);
       triggerFlyToCartAnimation();
     }
   };
@@ -212,18 +212,21 @@ const UsedProductInfo = ({ product }) => {
       </div>
 
       {/* دکمه افزودن به سبد — دقیقاً همان کامپوننت محصول معمولی */}
-      {!isSold && !isReserved && (
+      {status === "available" && (
         <div ref={addToCartWrapperRef}>
-        <AddToCartButton onAddToCart={handleAddToCart} inCart={inCart} />
-      </div>
+          <AddToCartButton onAddToCart={handleAddToCart} inCart={inCart} />
+        </div>
       )}
 
       {isSold && (
-        <div className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl
-          bg-gray-100 text-gray-400 font-bold text-sm cursor-not-allowed">
-          <FiX size={16} />
-          فروخته شده
-        </div>
+        <button
+          type="button"
+          disabled
+          className="w-full h-[52px] flex items-center justify-center gap-2 rounded-[6px] bg-gray-100 text-gray-600 font-bold text-sm cursor-not-allowed"
+        >
+          <FiX size={16} aria-hidden="true" />
+          ناموجود
+        </button>
       )}
 
       {isReserved && (

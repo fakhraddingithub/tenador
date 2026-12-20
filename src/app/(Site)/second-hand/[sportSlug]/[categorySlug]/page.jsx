@@ -53,7 +53,8 @@ export async function generateMetadata({ params }) {
 
   const [productCount, sampleUsedProducts] = await Promise.all([
     UsedProduct.countDocuments({ status: "available", baseProduct: { $in: idList } }),
-    UsedProduct.find({ status: "available", baseProduct: { $in: idList } })
+    UsedProduct.find({ status: { $in: ["available", "sold"] }, baseProduct: { $in: idList } })
+      .sort({ status: 1, createdAt: -1 })
       .select("images")
       .populate({
         path: "baseProduct",
@@ -103,10 +104,10 @@ export async function generateMetadata({ params }) {
     metadataBase: new URL(SITE_URL),
     alternates: { canonical: pageUrl },
     robots: {
-      index: productCount > 0,
+      index: sampleUsedProducts.length > 0,
       follow: true,
       googleBot: {
-        index: productCount > 0,
+        index: sampleUsedProducts.length > 0,
         follow: true,
         "max-video-preview": -1,
         "max-image-preview": "large",
@@ -150,7 +151,7 @@ export default async function UsedProductsByCategoryPage({ params }) {
   const idList = categoryProductIds.map((p) => p._id);
 
   const rawProducts = await UsedProduct.find({
-    status: "available",
+    status: { $in: ["available", "sold"] },
     baseProduct: { $in: idList },
   })
     .populate({
@@ -161,7 +162,7 @@ export default async function UsedProductsByCategoryPage({ params }) {
         { path: "category", select: "title slug" },
       ],
     })
-    .sort({ createdAt: -1 })
+    .sort({ status: 1, createdAt: -1 })
     .lean();
 
   const rate = await getCachedRate();
@@ -204,7 +205,7 @@ export default async function UsedProductsByCategoryPage({ params }) {
           .sort((a, b) => orderOf(a.key) - orderOf(b.key)),
         price: eurToToman(p.price, rate),
         name: p.name,
-        description: p.description.trim()
+        description: p.description?.trim()
           ? p.description
           : p.baseProduct.shortDescription,
         images: p.images || [],
@@ -269,7 +270,9 @@ export default async function UsedProductsByCategoryPage({ params }) {
           "@type": "Offer",
           priceCurrency: "IRR",
           price: String(Math.round(p.price || 0) * 10),
-          availability: "https://schema.org/InStock",
+          availability: p.status === "available"
+            ? "https://schema.org/InStock"
+            : "https://schema.org/OutOfStock",
           itemCondition: "https://schema.org/UsedCondition",
           ...(productUrl && { url: productUrl }),
         },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { FaEye, FaRegHeart, FaHeart, FaArrowLeft } from "react-icons/fa";
@@ -15,6 +15,7 @@ export default function UsedProductCard({
   isWishlisted = false,
 }) {
   const { name, price, overallScore, images, baseProduct, tested } = product;
+  const sold = product.status === "sold";
   const mainImage = images?.[0] || baseProduct?.mainImage;
   const [activeImage] = useState(mainImage);
 
@@ -32,14 +33,24 @@ export default function UsedProductCard({
   const { farsi, english } = splitName(name);
 
   return (
-    <div className="group relative bg-white border border-gray-200 rounded-[6px] transition-all duration-500 hover:shadow-[0_20px_40px_rgba(0,0,0,0.1)] hover:-translate-y-1 overflow-hidden h-full flex flex-col">
+    <div className={`relative bg-white border border-gray-200 rounded-[6px] overflow-hidden h-full flex flex-col ${sold
+      ? "after:absolute after:inset-0 after:z-30 after:bg-white/45 after:pointer-events-none"
+      : "group transition-all duration-500 hover:shadow-[0_20px_40px_rgba(0,0,0,0.1)] hover:-translate-y-1"
+    }`}>
       <Link
         href={`/second-hand/${product.slug || product._id}`}
+        aria-label={sold ? `${name}، ناموجود` : name}
         className="absolute inset-0 z-0"
       />
 
+      {sold && (
+        <span className="pointer-events-none absolute top-3 right-0 z-40 rounded-l-md bg-gray-800 px-3 py-1 text-xs font-bold text-white">
+          ناموجود
+        </span>
+      )}
+
       {/* نشان تست‌شده - گوشه بالا راست تصویر */}
-      {tested && (
+      {tested && !sold && (
         <div className="absolute top-3 right-3 z-20">
           <VerifiedBadge size={24} />
         </div>
@@ -82,7 +93,7 @@ export default function UsedProductCard({
       </Link>
 
       {/* امتیاز سلامت - هماهنگ با ارتفاع باکس واریانت‌ها */}
-      <div className="relative z-20 flex items-center justify-center h-[56px] bg-white">
+      <div className="pointer-events-none relative z-20 flex items-center justify-center h-[56px] bg-white">
         <div className="flex items-center gap-2 px-3 text-[var(--color-primary)]">
           <FiStar size={16} className="fill-current" />
           <span className="text-[13px] font-bold">امتیاز سلامت:</span>

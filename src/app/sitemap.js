@@ -82,7 +82,7 @@ export default async function sitemap() {
     Event.find({ status: "active", slug: { $exists: true, $ne: "" } })
       .select("slug updatedAt")
       .lean(),
-    UsedProduct.find({ status: "available", slug: { $exists: true, $ne: "" } })
+    UsedProduct.find({ status: { $in: ["available", "sold"] }, slug: { $exists: true, $ne: "" } })
       .select("slug updatedAt baseProduct")
       .populate({ path: "baseProduct", select: "sport category" })
       .lean(),
