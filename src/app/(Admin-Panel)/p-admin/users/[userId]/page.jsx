@@ -3,7 +3,7 @@
 import UserOrderRow from "@/components/admin/users/UserOrderRow"
 import UserItems from "@/components/admin/users/UserItems"
 import { orderWorkbook } from "@/components/admin/users/orderWorkbook"
-import { orderPayment } from "@/components/admin/users/userOrderReport"
+import { formatEuroAmount, orderPayment, receiptAmounts } from "@/components/admin/users/userOrderReport"
 import AdminUserWallet from "@/components/admin/users/AdminUserWallet";
 import AdminInput from "@/components/admin/AdminInput";
 import { useState, useEffect } from 'react'
@@ -63,7 +63,8 @@ const paymentRowStatusMap = {
   REJECTED: { label: 'رد شده', cls: 'text-red-600 bg-red-50' },
 }
 
-const fmtToman = (n) => (Number(n) || 0).toLocaleString('fa-IR') + ' تومان'
+const fmtTomanAmount = (n) => (Number(n) || 0).toLocaleString('fa-IR')
+const fmtToman = (n) => fmtTomanAmount(n) + ' تومان'
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('fa-IR') : '—')
 
 function Card({ children, className = '' }) {
@@ -212,6 +213,7 @@ export default function AdminUserDetailsPage() {
   }
 
   const { user, addresses, orders, payments, students } = data
+  const receiptEUR = receiptAmounts(orders)
   const rows = orders.map(order => ({
     order,
     date: fmtDate(order.createdAt || order.orderDate),
@@ -433,16 +435,17 @@ export default function AdminUserDetailsPage() {
                   <thead>
                     <tr className="text-[11px] font-bold text-gray-400 border-b" style={{ borderColor: '#f0ede9' }}>
                       <th className="p-2.5">کد رهگیری</th>
-                      <th className="p-2.5">مبلغ</th>
-                      <th className="p-2.5">مبلغ یورویی</th>
-                      <th className="p-2.5">پرداخت</th>
+                      <th className="whitespace-nowrap p-2.5">مبلغ (تومان)</th>
+                      <th className="whitespace-nowrap p-2.5">مبلغ یورویی (€)</th>
+                      <th className="whitespace-nowrap p-2.5">پرداخت (€)</th>
+                      <th className="whitespace-nowrap p-2.5">باقی‌مانده (€)</th>
                       <th className="p-2.5">وضعیت سفارش</th>
                       <th className="p-2.5">تاریخ</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y" style={{ borderColor: '#f5f3f0' }}>
                     {rows.map(row => (
-                      <UserOrderRow key={row.order._id} row={row} toman={fmtToman(row.order.totalPrice)} />
+                      <UserOrderRow key={row.order._id} row={row} toman={fmtTomanAmount(row.order.totalPrice)} />
                     ))}
                   </tbody>
                 </table>
@@ -462,7 +465,8 @@ export default function AdminUserDetailsPage() {
                     <tr className="text-[11px] font-bold text-gray-400 border-b" style={{ borderColor: '#f0ede9' }}>
                       <th className="p-2.5">سفارش</th>
                       <th className="p-2.5">روش</th>
-                      <th className="p-2.5">مبلغ</th>
+                      <th className="whitespace-nowrap p-2.5">مبلغ (تومان)</th>
+                      <th className="whitespace-nowrap p-2.5">مبلغ یورویی (€)</th>
                       <th className="p-2.5">وضعیت</th>
                       <th className="p-2.5">تاریخ</th>
                     </tr>
@@ -478,7 +482,8 @@ export default function AdminUserDetailsPage() {
                         >
                           <td className="p-2.5 font-mono font-bold text-gray-700">{p.orderInfo?.trackingCode || '—'}</td>
                           <td className="p-2.5 font-bold text-gray-600">{p.method === 'ONLINE' ? 'آنلاین' : 'فیش بانکی'}</td>
-                          <td className="p-2.5 font-bold text-gray-700">{fmtToman(p.amount)}</td>
+                          <td className="p-2.5 font-bold text-gray-700">{fmtTomanAmount(p.amount)}</td>
+                          <td className="p-2.5 font-bold text-gray-700"><bdi dir="ltr">{formatEuroAmount(receiptEUR.get(p.order)?.[p._id])}</bdi></td>
                           <td className="p-2.5"><span className={`px-2 py-0.5 rounded-full font-bold ${st.cls || ''}`}>{st.label || p.status}</span></td>
                           <td className="p-2.5 font-mono text-gray-400">{fmtDate(p.createdAt)}</td>
                         </tr>

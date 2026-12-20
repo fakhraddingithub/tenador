@@ -1,5 +1,4 @@
-import { eurPaidByLink } from "../../../../services/orderEurRecalc.js";
-import { itemRows } from "./userOrderReport.js";
+import { itemRows, receiptAmounts } from "./userOrderReport.js";
 
 const methods = { ONLINE: "آنلاین", BANK_RECEIPT: "فیش بانکی", WALLET: "کیف پول", INSTALLMENT: "اقساطی" };
 const states = { PAID: "موفق", PENDING: "در انتظار", FAILED: "ناموفق", REJECTED: "رد شده" };
@@ -73,7 +72,7 @@ export function orderWorkbook(ExcelJS, rows, payments, owner, origin) {
     )) throw new Error("ITEM_COUNT");
   }
   const byId = new Map(orders.map(o => [o._id, o]));
-  const paid = new Map(orders.map(o => [o._id, eurPaidByLink(o.paymentsEUR, "payment")]));
+  const paid = receiptAmounts(orders);
   const orderCol = ["کد سفارش", 25];
   table(book, "اقلام", "116C67", owner,
     `${count} عدد کالای اصلی در ${orders.length} سفارش   •   هر کد رهگیری یک ردیف دارد. اقلام جانبی در قیمت کالای اصلی لحاظ شده‌اند.`,

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { DeliveryTable } from "./UserItems";
 import Link from "next/link";
-import { deliveryRows } from "./userOrderReport";
+import { deliveryRows, formatEuroAmount } from "./userOrderReport";
 import { ChevronLeft } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -26,18 +26,19 @@ export default function UserOrderRow({ row, toman }) {
           </div>
         </td>
         <td className="p-2.5 font-bold text-gray-700">{toman}</td>
-        <td className="p-2.5 font-bold text-gray-700"><bdi dir="ltr">{payment.priceEUR == null ? "—" : `${payment.priceEUR}€`}</bdi></td>
+        <td className="p-2.5 font-bold text-gray-700"><bdi dir="ltr">{formatEuroAmount(payment.priceEUR)}</bdi></td>
         <td className="p-2.5">
-          <span className={`rounded-full px-2 py-0.5 font-bold ${payment.cls}`}>
-            {payment.label}{payment.partial && <> <bdi dir="ltr">{payment.paidEUR}€</bdi></>}
+          <span title={payment.label} className={`rounded-full px-2 py-0.5 font-bold ${payment.cls}`}>
+            <bdi dir="ltr">{formatEuroAmount(payment.paidEUR)}</bdi>
           </span>
         </td>
+        <td className="p-2.5 font-bold text-gray-700"><bdi dir="ltr">{formatEuroAmount(payment.remainingEUR)}</bdi></td>
         <td className="p-2.5"><span className={`rounded-full px-2 py-0.5 font-bold ${fulfillment.cls || ""}`}>{fulfillment.label}</span></td>
         <td className="p-2.5 font-mono text-gray-400">{date}</td>
       </tr>
       <AnimatePresence initial={false}>
         {open && <motion.tr key="lines" exit={{ opacity: 0 }}>
-          <td colSpan={6} className="p-0">
+          <td colSpan={7} className="p-0">
             <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }}
               className="overflow-hidden bg-gray-50/60 px-3 text-[11px] text-gray-600">

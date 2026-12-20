@@ -3,7 +3,28 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import { orderWorkbook } from "../src/components/admin/users/orderWorkbook.js";
 import { userOrderLines } from "../services/userOrderLines.js";
-import { orderPayment, deliveryRows } from "../src/components/admin/users/userOrderReport.js";
+import { orderPayment, deliveryRows, receiptAmounts, formatEuroAmount } from "../src/components/admin/users/userOrderReport.js";
+
+test("numeric payment badges, signed remaining amounts and receipt-specific EUR", () => {
+  const order = { _id: "a", priceEUR: 100, paymentsEUR: [
+    { payment: "p1", amount: 10.15 }, { payment: "p1", amount: 2.1 },
+    { payment: "p2", amount: 20 }, { amount: 30 }, { installmentCheck: "c", amount: 5 },
+  ] };
+  const receipts = receiptAmounts([order]).get("a");
+  assert.equal(formatEuroAmount(receipts.p1), "12.25");
+  assert.equal(formatEuroAmount(receipts.p2), "20");
+  assert.equal(formatEuroAmount(receipts.p3), "—");
+  const partial = orderPayment(order);
+  assert.equal(formatEuroAmount(partial.paidEUR), "67.25");
+  assert.equal(formatEuroAmount(partial.remainingEUR), "32.75");
+  assert.match(partial.cls, /amber/);
+  const unpaid = orderPayment({ priceEUR: 100 });
+  assert.equal(formatEuroAmount(unpaid.paidEUR), "0");
+  assert.match(unpaid.cls, /red/);
+  assert.match(orderPayment({ ...order, priceEUR: 67.25 }).cls, /emerald/);
+  assert.equal(formatEuroAmount(orderPayment({ ...order, priceEUR: 60 }).remainingEUR), "-7.25");
+  assert.equal(formatEuroAmount(orderPayment({ ...order, priceEUR: null }).remainingEUR), "—");
+});
 
 test("settlement uses only the order total and recorded EUR payments", () => {
   const order = { items: [{ priceEUR: 20 }], paymentStatus: "PAID", totalPrice: 1000 };

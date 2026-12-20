@@ -1,9 +1,16 @@
-import { eurSummary } from "../../../../services/orderEurRecalc.js";
+import { eurPaidByLink, eurSummary } from "../../../../services/orderEurRecalc.js";
+
+export function receiptAmounts(orders) {
+  return new Map(orders.map(order => [order._id, eurPaidByLink(order.paymentsEUR, "payment")]));
+}
+
+const euroNumber = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+export const formatEuroAmount = amount => amount == null ? "—" : euroNumber.format(amount);
 
 export function orderPayment(order) {
   const summary = eurSummary(order);
   const { paidEUR, remainingEUR } = summary;
-  if (remainingEUR !== null && remainingEUR <= 0) {
+  if (paidEUR > 0 && remainingEUR !== null && remainingEUR <= 0) {
     return { ...summary, label: "پرداخت شد", cls: "text-emerald-700 bg-emerald-50" };
   }
   if (paidEUR > 0) {
