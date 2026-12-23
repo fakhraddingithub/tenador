@@ -1,11 +1,12 @@
 'use client'
 
-import UserOrderRow from "@/components/admin/users/UserOrderRow"
+import { ORDER_STATUS, OrdersTable, PaymentsTable, formatShortDate as fmtDate } from "@/components/order/OrderTables"
 import UserItems from "@/components/admin/users/UserItems"
 import { orderWorkbook } from "@/components/admin/users/orderWorkbook"
-import { formatEuroAmount, orderPayment, receiptAmounts } from "@/components/admin/users/userOrderReport"
+import { deliveryRows, orderPayment, receiptAmounts } from "@/components/admin/users/userOrderReport"
 import AdminUserWallet from "@/components/admin/users/AdminUserWallet";
 import AdminInput from "@/components/admin/AdminInput";
+import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
@@ -48,24 +49,8 @@ const roleOptions = [
 
 const levelLabels = { 0: 'عادی', 1: 'نقره‌ای', 2: 'طلایی', 3: 'پلاتینیوم' }
 
-const fulfillmentStatusMap = {
-  NEEDS_PURCHASE: { label: 'باید خریداری شود', cls: 'text-amber-700 bg-amber-50' },
-  WAITING: { label: 'در انتظار', cls: 'text-gray-600 bg-gray-100' },
-  PROCESSING: { label: 'در حال پردازش', cls: 'text-blue-700 bg-blue-50' },
-  SENT: { label: 'ارسال شده', cls: 'text-indigo-700 bg-indigo-50' },
-  DELIVERED: { label: 'تحویل شده', cls: 'text-emerald-700 bg-emerald-50' },
-  CANCELED: { label: 'لغو شده', cls: 'text-red-600 bg-red-50' },
-}
-const paymentRowStatusMap = {
-  PENDING: { label: 'در انتظار', cls: 'text-amber-700 bg-amber-50' },
-  PAID: { label: 'موفق', cls: 'text-emerald-700 bg-emerald-50' },
-  FAILED: { label: 'ناموفق', cls: 'text-red-600 bg-red-50' },
-  REJECTED: { label: 'رد شده', cls: 'text-red-600 bg-red-50' },
-}
-
 const fmtTomanAmount = (n) => (Number(n) || 0).toLocaleString('fa-IR')
 const fmtToman = (n) => fmtTomanAmount(n) + ' تومان'
-const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('fa-IR') : '—')
 
 function Card({ children, className = '' }) {
   return (
@@ -218,7 +203,8 @@ export default function AdminUserDetailsPage() {
     order,
     date: fmtDate(order.createdAt || order.orderDate),
     payment: order.lines ? orderPayment(order) : { label: '—', cls: 'text-gray-400' },
-    fulfillment: fulfillmentStatusMap[order.fulfillmentStatus] || { label: order.fulfillmentStatus },
+    fulfillment: ORDER_STATUS[order.fulfillmentStatus] || { label: order.fulfillmentStatus },
+    delivery: order.lines ? deliveryRows([order]) : null,
   }))
 
   async function downloadOrders() {
@@ -430,26 +416,12 @@ export default function AdminUserDetailsPage() {
               )}
             </div>
             {orders.length > 0 ? (
-              <div className="overflow-x-auto -mx-1">
-                <table className="w-full text-right text-xs">
-                  <thead>
-                    <tr className="text-[11px] font-bold text-gray-400 border-b" style={{ borderColor: '#f0ede9' }}>
-                      <th className="p-2.5">کد رهگیری</th>
-                      <th className="whitespace-nowrap p-2.5">مبلغ (تومان)</th>
-                      <th className="whitespace-nowrap p-2.5">مبلغ یورویی (€)</th>
-                      <th className="whitespace-nowrap p-2.5">پرداخت (€)</th>
-                      <th className="whitespace-nowrap p-2.5">باقی‌مانده (€)</th>
-                      <th className="p-2.5">وضعیت سفارش</th>
-                      <th className="p-2.5">تاریخ</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y" style={{ borderColor: '#f5f3f0' }}>
-                    {rows.map(row => (
-                      <UserOrderRow key={row.order._id} row={row} toman={fmtTomanAmount(row.order.totalPrice)} />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <OrdersTable rows={rows} renderCode={order => (
+                <Link href={`/p-admin/admin-orders/${order._id}`} prefetch={false}
+                  className="hover:underline hover:text-[var(--color-primary)]">
+                  {order.trackingCode || "—"}
+                </Link>
+              )} />
             ) : (
               <p className="text-xs font-bold text-gray-400 text-center py-6">این کاربر هیچ سفارشی ثبت نکرده است.</p>
             )}
@@ -459,39 +431,8 @@ export default function AdminUserDetailsPage() {
           <Card>
             <SectionTitle icon={CreditCard} title="پرداخت‌ها" count={payments.length} />
             {payments.length > 0 ? (
-              <div className="overflow-x-auto -mx-1">
-                <table className="w-full text-right text-xs">
-                  <thead>
-                    <tr className="text-[11px] font-bold text-gray-400 border-b" style={{ borderColor: '#f0ede9' }}>
-                      <th className="p-2.5">سفارش</th>
-                      <th className="p-2.5">روش</th>
-                      <th className="whitespace-nowrap p-2.5">مبلغ (تومان)</th>
-                      <th className="whitespace-nowrap p-2.5">مبلغ یورویی (€)</th>
-                      <th className="p-2.5">وضعیت</th>
-                      <th className="p-2.5">تاریخ</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y" style={{ borderColor: '#f5f3f0' }}>
-                    {payments.map((p) => {
-                      const st = paymentRowStatusMap[p.status] || {}
-                      return (
-                        <tr
-                          key={p._id}
-                          onClick={() => p.orderInfo && router.push(`/p-admin/admin-orders/${p.orderInfo._id}`)}
-                          className={`transition-colors ${p.orderInfo ? 'hover:bg-gray-50/60 cursor-pointer' : ''}`}
-                        >
-                          <td className="p-2.5 font-mono font-bold text-gray-700">{p.orderInfo?.trackingCode || '—'}</td>
-                          <td className="p-2.5 font-bold text-gray-600">{p.method === 'ONLINE' ? 'آنلاین' : 'فیش بانکی'}</td>
-                          <td className="p-2.5 font-bold text-gray-700">{fmtTomanAmount(p.amount)}</td>
-                          <td className="p-2.5 font-bold text-gray-700"><bdi dir="ltr">{formatEuroAmount(receiptEUR.get(p.order)?.[p._id])}</bdi></td>
-                          <td className="p-2.5"><span className={`px-2 py-0.5 rounded-full font-bold ${st.cls || ''}`}>{st.label || p.status}</span></td>
-                          <td className="p-2.5 font-mono text-gray-400">{fmtDate(p.createdAt)}</td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <PaymentsTable payments={payments} receiptEUR={receiptEUR}
+                onOpenOrder={order => router.push(`/p-admin/admin-orders/${order._id}`)} />
             ) : (
               <p className="text-xs font-bold text-gray-400 text-center py-6">هیچ پرداختی برای این کاربر ثبت نشده است.</p>
             )}

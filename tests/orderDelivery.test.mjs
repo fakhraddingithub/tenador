@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
+import { customerDeliveryRows } from "../src/components/modules/orders/orderTableData.js";
 
 const mongo = await MongoMemoryServer.create();
 process.env.MONGODB_URI_WAREHOUSE = mongo.getUri("warehouse");
@@ -86,6 +87,26 @@ test("statuses are read from the warehouse, each order getting only its own", as
   assert.equal(orders[1].items[0].delivery, undefined);
 });
 
+test("table rows split each line by delivery and always add up to the ordered quantity", () => {
+  const o = order("PROCESSING", [
+    { product: { _id: "a", name: "A" }, quantity: 5, variantSnapshot: [{ value: "L" }],
+      flowSelections: [
+        { nodeType: "category", nodeId: "n", selectedProduct: { _id: "s", name: "S" }, selectedVariantLabel: "1.25" },
+        { nodeType: "service", nodeId: "x" },
+      ] },
+    { itemType: "used_product", usedProduct: { _id: "u" }, product: { name: "U" }, quantity: 1 },
+    { product: null, quantity: 1 },
+  ]);
+  setOrderDelivery(o, [scan("DELIVERED"), scan("IN_TRANSIT"), scan("FR_WAREHOUSE")]);
+  const rows = () => customerDeliveryRows(o).map((r) => [r.line.name, r.line.variant, r.status, r.quantity]);
+  assert.deepEqual(rows(), [
+    ["A", "L", "delivered", 1], ["A", "L", "inTransit", 1], ["A", "L", "pending", 3],
+    ["S", "1.25", "pending", 5], ["U", "", "pending", 1], ["محصول نامشخص", "", "pending", 1],
+  ]);
+  o.deliveryUnavailable = true;
+  assert.deepEqual(rows()[0], ["A", "L", "unavailable", 5]);
+});
+
 test("every order status of the model has a customer label", async () => {
   const { default: Order } = await import("../models/Order.js");
   const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -93,4 +114,17 @@ test("every order status of the model has a customer label", async () => {
   const labelled = [...map.matchAll(/^\s*([A-Z_]+):/gm)].map((m) => m[1]);
   assert.deepEqual(labelled.sort(), [...Order.schema.path("fulfillmentStatus").enumValues].sort());
   assert.match(read("../src/components/modules/orders/index.jsx"), /import \{ FULFILLMENT_STATUS \} from '@\/components\/modules\/payments\/constants'/);
+});
+
+// Last: it closes the warehouse connection.
+test("a warehouse failure marks open orders as unknown, not as undelivered", async () => {
+  await (await connectWarehouseDB()).close();
+  await mongo.stop();
+  const open = order("PROCESSING", [{ product: "a", quantity: 1 }]);
+  const waiting = order("WAITING", [{ product: "a", quantity: 1 }]);
+  const done = order("DELIVERED", [{ product: "a", quantity: 1 }]);
+  await attachOrderDelivery([open, waiting, done]);
+  assert.equal(open.deliveryUnavailable, true);
+  assert.equal(waiting.deliveryUnavailable, undefined);
+  assert.equal(done.deliveryUnavailable, undefined);
 });

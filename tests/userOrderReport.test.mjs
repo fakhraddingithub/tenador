@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import { orderWorkbook } from "../src/components/admin/users/orderWorkbook.js";
 import { userOrderLines } from "../services/userOrderLines.js";
-import { orderPayment, deliveryRows, receiptAmounts, formatEuroAmount } from "../src/components/admin/users/userOrderReport.js";
+import { orderPayment, deliveryRows, receiptAmounts, formatEuroAmount, orderTotals, paymentTotals } from "../src/components/admin/users/userOrderReport.js";
 
 test("numeric payment badges, signed remaining amounts and receipt-specific EUR", () => {
   const order = { _id: "a", priceEUR: 100, paymentsEUR: [
@@ -24,6 +24,30 @@ test("numeric payment badges, signed remaining amounts and receipt-specific EUR"
   assert.match(orderPayment({ ...order, priceEUR: 67.25 }).cls, /emerald/);
   assert.equal(formatEuroAmount(orderPayment({ ...order, priceEUR: 60 }).remainingEUR), "-7.25");
   assert.equal(formatEuroAmount(orderPayment({ ...order, priceEUR: null }).remainingEUR), "—");
+});
+
+test("total rows skip canceled orders and unsuccessful payments", () => {
+  const orders = [
+    { _id: "a", totalPrice: 100, priceEUR: 0.3, paymentsEUR: [{ amount: 0.1, payment: "p1" }], fulfillmentStatus: "SENT" },
+    { _id: "b", totalPrice: 50, paymentsEUR: [{ amount: 0.2, payment: "p2" }], fulfillmentStatus: "SENT" },
+    { _id: "c", totalPrice: 900, priceEUR: 90, fulfillmentStatus: "CANCELED" },
+  ];
+  const rows = orders.map(order => ({ order, payment: orderPayment(order) }));
+  assert.deepEqual(orderTotals(rows), {
+    totalPrice: 150, priceEUR: 0.3, paidEUR: 0.3, remainingEUR: 0.2, partial: true,
+    statuses: [["SENT", 2], ["CANCELED", 1]],
+  });
+  // without orders.view the API sends no EUR data: a dash, never a zero debt
+  assert.equal(orderTotals([{ order: orders[0], payment: {} }]).remainingEUR, null);
+
+  const payments = [
+    { _id: "p1", order: "a", amount: 10, status: "PAID" },
+    { _id: "p2", order: "b", amount: 20, status: "PAID" },
+    { _id: "p3", order: "b", amount: 70, status: "REJECTED" },
+  ];
+  assert.deepEqual(paymentTotals(payments, receiptAmounts(orders)), {
+    amount: 30, amountEUR: 0.3, partial: true, statuses: [["PAID", 2], ["REJECTED", 1]],
+  });
 });
 
 test("settlement uses only the order total and recorded EUR payments", () => {

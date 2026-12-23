@@ -58,6 +58,7 @@ export function DeliveryTable({ rows, withOrder = false }) {
               <td className="p-2 text-center tabular-nums">{quantity.toLocaleString("fa-IR")}</td>
               <td className="whitespace-nowrap p-2 text-[11px]">
                 {status === "delivered" ? <span className="text-emerald-700">تحویل داده شده</span>
+                  : status === "inTransit" ? <span className="text-blue-700">در مسیر</span>
                   : status === "pending" ? <span className="text-amber-800">تحویل داده نشده</span>
                   : "اطلاعات در دسترس نیست"}
               </td>

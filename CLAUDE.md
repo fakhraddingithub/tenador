@@ -664,8 +664,17 @@ that modal leaves the receipt pending. Refused (like the customer route) for can
 (`services/orderDelivery.js`, shown by `DeliveryStatus`). It counts scanned barcodes and manual quantities through the
 admin's own `lineTracking`. `DELIVERED` → delivered, `IN_TRANSIT`/`CUSTOMS_HOLD` → in transit, anything else writes
 nothing. Unconfirmed (`WAITING`) and canceled orders never get it; a `DELIVERED` order counts every unit as delivered,
-barcode or not. If the warehouse DB fails or takes over 4s, the orders still load, without statuses.
+barcode or not. If the warehouse DB fails or takes over 4s, the orders still load, without statuses, and carry
+`deliveryUnavailable: true` so the table view says «unknown» instead of «not delivered».
 `npm run test:order-delivery`.
+
+### Orders and payments tables (admin user page and the customer's orders page)
+
+`src/components/order/OrderTables.jsx` (`OrdersTable`, `PaymentsTable`, each with a total row) is rendered by both
+`/p-admin/users/[userId]` and the «نمای جدولی» of `/p-user/orders` (`OrdersTableView`, choice kept in `localStorage`).
+Totals come from `userOrderReport.js`: canceled orders and unsuccessful payments are left out of the amounts, and the
+row says so. The customer table shows EUR to **every** role on purpose; the customer card view and detail modal still
+show EUR to `store` users only.
 
 ### Order address printing (sender addresses)
 

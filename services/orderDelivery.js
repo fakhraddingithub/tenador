@@ -55,7 +55,10 @@ async function loadTracking(orders) {
   ]);
 }
 
-/** قطعیِ انبار نباید لیست سفارش‌ها را خراب یا معطل کند؛ آن‌وقت فقط وضعیت‌ها نوشته نمی‌شوند. */
+/**
+ * قطعیِ انبار نباید لیست سفارش‌ها را خراب یا معطل کند؛ آن‌وقت وضعیت‌ها نوشته نمی‌شوند و
+ * `deliveryUnavailable` می‌ماند تا جدولِ سفارش‌ها «نامعلوم» را «تحویل نشده» نشان ندهد.
+ */
 export async function attachOrderDelivery(orders) {
   const open = orders.filter((order) => isConfirmed(order) && order.fulfillmentStatus !== "DELIVERED");
   orders.filter((order) => order.fulfillmentStatus === "DELIVERED").forEach((order) => setOrderDelivery(order));
@@ -74,6 +77,7 @@ export async function attachOrderDelivery(orders) {
     }
   } catch (error) {
     console.error("[order delivery] warehouse", error?.message);
+    for (const order of open) order.deliveryUnavailable = true;
   } finally {
     clearTimeout(timer);
   }

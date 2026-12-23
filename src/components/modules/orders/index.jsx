@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   FaShoppingBag, FaCheckCircle, FaTimesCircle,
   FaClock, FaSpinner, FaTrash, FaReceipt, FaMapMarkerAlt,
-  FaTimes, FaChevronDown, FaStar
+  FaTimes, FaChevronDown, FaStar, FaTable, FaThLarge
 } from 'react-icons/fa'
 import { MdOutlinePayment, MdOutlineConfirmationNumber } from 'react-icons/md'
 import { useState, useEffect } from 'react'
@@ -16,6 +16,8 @@ import DeliveryStatus from '@/components/order/DeliveryStatus'
 import VariantSummary from '@/components/order/VariantSummary'
 import DownloadInvoiceButton from '@/components/order/DownloadInvoiceButton'
 import { FULFILLMENT_STATUS } from '@/components/modules/payments/constants'
+import { variantSummaryText } from './orderTableData'
+import OrdersTableView from './OrdersTableView'
 import ReviewModal from './ReviewModal'
 
 // وضعیت‌های سفارش که اجازه‌ی ثبت نظر می‌دهند (مطابق enum مدل Order)
@@ -42,25 +44,6 @@ function splitName(text) {
     return { farsi: text.substring(0, match.index).trim(), english: match[0].trim() }
   }
   return { farsi: text, english: '' }
-}
-
-// متنِ خلاصه‌ی واریانت برای نماهای فشرده — اولویت با اسنپ‌شات (چندواحدی)، فالبک attributes
-function variantSummaryText(item) {
-  const snap = item?.variantSnapshot
-  if (Array.isArray(snap) && snap.length) {
-    return snap
-      .map((e) =>
-        e.units && Object.keys(e.units).length
-          ? Object.entries(e.units).map(([u, v]) => `${v} ${u}`).join('/')
-          : e.value
-      )
-      .join(' / ')
-  }
-  const attrs = item?.variant?.attributes
-  if (attrs && Object.keys(attrs).length) {
-    return Object.entries(attrs).map(([k, v]) => `${k}: ${v}`).join(' / ')
-  }
-  return ''
 }
 
 const PAYMENT_STATUS = {
@@ -325,6 +308,23 @@ function OrderDetailModal({ order, onClose, isStore = false }) {
   )
 }
 
+/* ─── PayLink ─────────────────────────────────────────────────────── */
+
+function PayLink({ order }) {
+  const canPay = order.paymentStatus === 'UNPAID' ||
+    (order.paymentStatus === 'PARTIALLY_PAID' && order.paymentMethod === 'BANK_RECEIPT')
+  if (!canPay) return null
+  return (
+    <a
+      href={`/p-user/payments/${order.trackingCode}`}
+      className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-[6px] bg-emerald-600 text-white hover:bg-emerald-700 transition-colors"
+    >
+      <MdOutlinePayment className="text-sm" />
+      {order.paymentStatus === 'PARTIALLY_PAID' ? 'ادامه پرداخت' : 'پرداخت'}
+    </a>
+  )
+}
+
 /* ─── OrderCard ────────────────────────────────────────────────────── */
 
 function OrderCard({ order, onDelete, onViewDetail, reviewedIds, onReview, isStore = false }) {
@@ -501,16 +501,7 @@ function OrderCard({ order, onDelete, onViewDetail, reviewedIds, onReview, isSto
           </button>
 
           {/* دکمه پرداخت — پرداخت‌نشده، یا فیش‌بانکیِ دارای مانده (اقساطی از مسیر اقساط ادامه می‌یابد) */}
-          {(order.paymentStatus === 'UNPAID' ||
-            (order.paymentStatus === 'PARTIALLY_PAID' && order.paymentMethod === 'BANK_RECEIPT')) && (
-            <a
-              href={`/p-user/payments/${order.trackingCode}`}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-[6px] bg-emerald-600 text-white hover:bg-emerald-700 transition-colors"
-            >
-              <MdOutlinePayment className="text-sm" />
-              {order.paymentStatus === 'PARTIALLY_PAID' ? 'ادامه پرداخت' : 'پرداخت'}
-            </a>
-          )}
+          <PayLink order={order} />
         </div>
 
         {/* حذف — فقط اگر UNPAID */}
@@ -537,6 +528,20 @@ const FILTER_OPTIONS = [
   { key: 'PARTIALLY_PAID', label: 'جزئی' },
 ]
 
+const VIEW_OPTIONS = [
+  { key: 'cards', label: 'نمای کارتی', icon: FaThLarge },
+  { key: 'table', label: 'نمای جدولی', icon: FaTable },
+]
+const VIEW_KEY = 'orders-view'
+
+function storedView() {
+  try {
+    return localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'cards'
+  } catch {
+    return 'cards'
+  }
+}
+
 const OrdersModule = () => {
   const [orders,       setOrders]       = useState([])
   const [role,         setRole]         = useState('user')
@@ -545,6 +550,13 @@ const OrdersModule = () => {
   const [detailOrder,  setDetailOrder]  = useState(null)
   const [reviewedIds,  setReviewedIds]  = useState(() => new Set())
   const [reviewTarget, setReviewTarget] = useState(null) // { order, product }
+  // تا سفارش‌ها نرسند فقط لودر رندر می‌شود، پس تفاوتِ این مقدار با سرور mismatch نمی‌سازد
+  const [view, setView] = useState(storedView)
+
+  const changeView = (next) => {
+    setView(next)
+    try { localStorage.setItem(VIEW_KEY, next) } catch { /* فقط به خاطر سپرده نمی‌شود */ }
+  }
 
   const fetchOrders = async () => {
     try {
@@ -680,6 +692,26 @@ const OrdersModule = () => {
           )}
         </div>
 
+        {/* انتخابِ نما */}
+        {orders.length > 0 && (
+          <div role="group" aria-label="نوع نمایش سفارش‌ها" className="flex w-fit gap-1 rounded-[6px] bg-gray-100 p-1">
+            {VIEW_OPTIONS.map(({ key, label, icon: Icon }) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={view === key}
+                onClick={() => changeView(key)}
+                className={`inline-flex items-center gap-1.5 rounded-[4px] px-3 py-2 text-xs font-semibold transition-colors ${
+                  view === key ? 'bg-white text-[#aa4725] shadow-sm' : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                <Icon className="text-[11px]" />
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Empty State */}
         {filtered.length === 0 ? (
           <motion.div
@@ -702,6 +734,12 @@ const OrdersModule = () => {
               </button>
             )}
           </motion.div>
+        ) : view === 'table' ? (
+          <OrdersTableView
+            orders={filtered}
+            onViewDetail={setDetailOrder}
+            renderActions={(order) => <PayLink order={order} />}
+          />
         ) : (
           <motion.div layout className="grid grid-cols-1 gap-4">
             {filtered.map((order) => (
