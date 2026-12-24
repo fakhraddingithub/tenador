@@ -4,10 +4,10 @@ import { couponDisplayCode } from "@/lib/couponLabel";
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   FaShoppingBag, FaCheckCircle, FaTimesCircle,
-  FaClock, FaSpinner, FaTrash, FaReceipt, FaMapMarkerAlt,
-  FaTimes, FaChevronDown, FaStar, FaTable, FaThLarge
+  FaClock, FaReceipt, FaMapMarkerAlt,
+  FaTimes, FaTable, FaThLarge
 } from 'react-icons/fa'
-import { MdOutlinePayment, MdOutlineConfirmationNumber } from 'react-icons/md'
+import { MdOutlinePayment } from 'react-icons/md'
 import { useState, useEffect } from 'react'
 import { toast } from 'react-toastify'
 import Swal from 'sweetalert2'
@@ -16,12 +16,9 @@ import DeliveryStatus from '@/components/order/DeliveryStatus'
 import VariantSummary from '@/components/order/VariantSummary'
 import DownloadInvoiceButton from '@/components/order/DownloadInvoiceButton'
 import { FULFILLMENT_STATUS } from '@/components/modules/payments/constants'
-import { variantSummaryText } from './orderTableData'
+import { OrderCard, OrdersSummary, PayLink } from './OrderCard'
 import OrdersTableView from './OrdersTableView'
 import ReviewModal from './ReviewModal'
-
-// وضعیت‌های سفارش که اجازه‌ی ثبت نظر می‌دهند (مطابق enum مدل Order)
-const REVIEWABLE_FULFILLMENT = ['SENT', 'DELIVERED']
 
 /* ─── Helpers ─────────────────────────────────────────────────────── */
 
@@ -308,217 +305,6 @@ function OrderDetailModal({ order, onClose, isStore = false }) {
   )
 }
 
-/* ─── PayLink ─────────────────────────────────────────────────────── */
-
-function PayLink({ order }) {
-  const canPay = order.paymentStatus === 'UNPAID' ||
-    (order.paymentStatus === 'PARTIALLY_PAID' && order.paymentMethod === 'BANK_RECEIPT')
-  if (!canPay) return null
-  return (
-    <a
-      href={`/p-user/payments/${order.trackingCode}`}
-      className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-[6px] bg-emerald-600 text-white hover:bg-emerald-700 transition-colors"
-    >
-      <MdOutlinePayment className="text-sm" />
-      {order.paymentStatus === 'PARTIALLY_PAID' ? 'ادامه پرداخت' : 'پرداخت'}
-    </a>
-  )
-}
-
-/* ─── OrderCard ────────────────────────────────────────────────────── */
-
-function OrderCard({ order, onDelete, onViewDetail, reviewedIds, onReview, isStore = false }) {
-  const [expanded, setExpanded] = useState(false)
-  const payStatus = PAYMENT_STATUS[order.paymentStatus] ?? PAYMENT_STATUS.UNPAID
-  const fulStatus = FULFILLMENT_STATUS[order.fulfillmentStatus] ?? FULFILLMENT_STATUS.WAITING
-  const PayIcon   = payStatus.icon
-  const canDelete = order.paymentStatus === 'UNPAID'
-  const previewItems = order.items?.slice(0, 3) ?? []
-  const extraCount   = (order.items?.length ?? 0) - 3
-
-  // محصولاتِ یکتا (نو و دست دوم) که در سفارشِ ارسال/تحویل‌شده هستند
-  // و کاربر هنوز برایشان نظر ثبت نکرده — هر کدام یک دکمه‌ی «ثبت نظر» می‌گیرند
-  const isReviewable = REVIEWABLE_FULFILLMENT.includes(order.fulfillmentStatus)
-  const reviewableProducts = isReviewable
-    ? Array.from(
-        new Map(
-          (order.items ?? [])
-            .filter((it) => it.product?._id)
-            .map((it) => {
-              const isUsed = it.itemType === 'used_product'
-              const key = `${isUsed ? 'used' : 'product'}:${it.product._id}`
-              return [
-                key,
-                {
-                  ...it.product,
-                  reviewKey: key,
-                  reviewType: isUsed ? 'used_product' : 'product',
-                },
-              ]
-            })
-        ).values()
-      ).filter((p) => !reviewedIds?.has(p.reviewKey))
-    : []
-
-  return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="bg-white border border-gray-100 rounded-[6px] overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200"
-    >
-      {/* ── Top bar: tracking + statuses ── */}
-      <div className="flex items-start justify-between px-4 pt-4 pb-3 gap-3">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-[6px] bg-[#aa4725]/10 flex items-center justify-center flex-shrink-0">
-            <FaShoppingBag className="text-[#aa4725] text-sm" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <MdOutlineConfirmationNumber className="text-gray-400 text-sm flex-shrink-0" />
-              <span className="font-mono text-sm font-bold text-[#1a1a1a] tracking-tight truncate">
-                {order.trackingCode}
-              </span>
-            </div>
-            <p className="text-xs text-gray-400 mt-0.5">
-              {new Date(order.createdAt).toLocaleDateString('fa-IR', {
-                year: 'numeric', month: 'short', day: 'numeric'
-              })}
-            </p>
-          </div>
-        </div>
-
-        {/* وضعیت‌ها */}
-        <div className="flex flex-col items-end gap-1 flex-shrink-0">
-          <span className={`inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full border ${payStatus.color}`}>
-            <PayIcon className="text-[10px]" />
-            {payStatus.label}
-          </span>
-          <span className={`text-[11px] font-medium ${fulStatus.accent}`}>
-            {fulStatus.label}
-          </span>
-        </div>
-      </div>
-
-      {/* ── محصولات preview ── */}
-      <div className="px-4 pb-3">
-        <div className="flex items-center gap-2 flex-wrap">
-          {previewItems.map((item, idx) => {
-            const name    = item.product?.name ?? ''
-            const image   = item.product?.mainImage ?? ''
-            const { farsi, english } = splitName(name)
-            const variantAttrs = item.variant?.attributes ?? null
-
-            return (
-              <div key={item.product?._id ?? idx} className="flex items-start gap-2 bg-gray-50 rounded-[6px] px-2.5 py-1.5 min-w-0 w-full sm:w-[calc(50%-4px)]">
-                {image && (
-                  <img src={image} alt={name}
-                    className="w-9 h-9 rounded-lg object-cover border border-gray-100 flex-shrink-0" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-[#1a1a1a] leading-relaxed whitespace-normal [overflow-wrap:anywhere] tracking-tight">
-                    {name}
-                  </p>
-                  {variantSummaryText(item) && (
-                    <p className="text-[10px] text-[#aa4725] whitespace-normal [overflow-wrap:anywhere] mt-0.5">
-                      {variantSummaryText(item)}
-                    </p>
-                  )}
-                  <DeliveryStatus delivery={item.delivery} />
-                  <OrderFlowSelectionsView flowSelections={item.flowSelections} />
-                  <p className="text-[10px] text-gray-400 mt-0.5">× {item.quantity}</p>
-                  {/* قیمت یوروییِ قلم — فقط «فروشگاه» و فقط اگر ادمین ثبتش کرده باشد */}
-                  {isStore && item.priceEUR !== null && item.priceEUR !== undefined && (
-                    <p className="mt-0.5 text-[10px] font-bold text-[#aa4725]" dir="ltr">
-                      € {formatEUR(item.priceEUR * (item.quantity ?? 1))}
-                    </p>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-          {extraCount > 0 && (
-            <div className="bg-gray-50 rounded-[6px] px-3 py-1.5 text-xs text-gray-500 font-medium flex-shrink-0">
-              +{extraCount} کالا
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ── روش پرداخت + قیمت ── */}
-      <div className="px-4 pb-3 flex items-center justify-between">
-        <span className="inline-flex items-center gap-1 text-[11px] text-gray-500 bg-gray-50 border border-gray-100 px-2.5 py-1 rounded-full">
-          <MdOutlinePayment className="text-xs" />
-          {PAYMENT_METHOD[order.paymentMethod] ?? order.paymentMethod}
-        </span>
-        <div className="flex items-baseline gap-1">
-          <span className="text-base font-bold text-[#aa4725] tracking-tight">
-            {formatPrice(order.totalPrice)}
-          </span>
-          <span className="text-[11px] font-bold text-[#aa4725]/60">تومان</span>
-        </div>
-      </div>
-
-      {/* ── دعوت به ثبت نظر (سفارش ارسال/تحویل‌شده) ── */}
-      {reviewableProducts.length > 0 && (
-        <div className="border-t border-amber-100 bg-amber-50/50 px-4 py-3">
-          <div className="mb-2 flex items-center gap-1.5">
-            <FaStar className="text-[#ffbf00] text-xs" />
-            <p className="text-xs font-bold text-[#1a1a1a]">
-              تجربه‌ی خود را ثبت کنید
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {reviewableProducts.map((product) => {
-              const { farsi, english } = splitName(product.name)
-              return (
-                <button
-                  key={product.reviewKey}
-                  onClick={() => onReview(order, product)}
-                  className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#aa4725]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#aa4725] transition-colors hover:bg-[#aa4725] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#aa4725]/40"
-                >
-                  <FaStar className="text-[10px]" />
-                  <span className="max-w-[140px] truncate">
-                    نظر برای {farsi || english || product.name}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* ── Footer: actions ── */}
-      <div className="border-t border-gray-50 px-4 py-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          {/* دکمه جزئیات */}
-          <button
-            onClick={() => onViewDetail(order)}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-[6px] bg-[#aa4725] text-white hover:bg-[#933d1f] transition-colors"
-          >
-            <FaReceipt className="text-[10px]" />
-            جزئیات
-          </button>
-
-          {/* دکمه پرداخت — پرداخت‌نشده، یا فیش‌بانکیِ دارای مانده (اقساطی از مسیر اقساط ادامه می‌یابد) */}
-          <PayLink order={order} />
-        </div>
-
-        {/* حذف — فقط اگر UNPAID */}
-        {canDelete && (
-          <button
-            onClick={() => onDelete(order._id, order.trackingCode)}
-            className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-2 rounded-[6px] border border-red-100 text-red-400 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-colors"
-          >
-            <FaTrash className="text-[10px]" />
-            حذف
-          </button>
-        )}
-      </div>
-    </motion.div>
-  )
-}
-
 /* ─── OrdersModule ─────────────────────────────────────────────────── */
 
 const FILTER_OPTIONS = [
@@ -549,6 +335,8 @@ const OrdersModule = () => {
   const [activeFilter, setActiveFilter] = useState('ALL')
   const [detailOrder,  setDetailOrder]  = useState(null)
   const [reviewedIds,  setReviewedIds]  = useState(() => new Set())
+  const [payments,     setPayments]     = useState(null) // null = هنوز نرسیده
+  const [paymentsFailed, setPaymentsFailed] = useState(false)
   const [reviewTarget, setReviewTarget] = useState(null) // { order, product }
   // تا سفارش‌ها نرسند فقط لودر رندر می‌شود، پس تفاوتِ این مقدار با سرور mismatch نمی‌سازد
   const [view, setView] = useState(storedView)
@@ -556,6 +344,18 @@ const OrdersModule = () => {
   const changeView = (next) => {
     setView(next)
     try { localStorage.setItem(VIEW_KEY, next) } catch { /* فقط به خاطر سپرده نمی‌شود */ }
+  }
+
+  const fetchPayments = async () => {
+    try {
+      const res = await fetch('/api/payments', { credentials: 'include' })
+      if (!res.ok) throw new Error()
+      const data = await res.json()
+      setPayments((data.payments ?? []).map((p) => ({ ...p, order: p.order?._id, orderInfo: p.order })))
+      setPaymentsFailed(false)
+    } catch {
+      setPaymentsFailed(true)
+    }
   }
 
   const fetchOrders = async () => {
@@ -605,6 +405,7 @@ const OrdersModule = () => {
 
   useEffect(() => {
     fetchOrders()
+    fetchPayments()
     fetchReviewed()
   }, [])
 
@@ -643,6 +444,10 @@ const OrdersModule = () => {
     ? orders
     : orders.filter((o) => o.paymentStatus === activeFilter)
 
+  const listedIds = new Set(filtered.map((o) => o._id))
+  const listedPayments = payments?.filter((p) => listedIds.has(p.order)) ?? null
+  const showEUR = orders.some((o) => o.priceEUR != null || o.paymentsEUR?.length > 0)
+
   if (loading) {
     return (
       <div className="flex h-56 items-center justify-center">
@@ -657,7 +462,7 @@ const OrdersModule = () => {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
-        className="space-y-5"
+        className="space-y-4 px-3 lg:px-0"
         dir="rtl"
       >
         {/* Header */}
@@ -737,23 +542,35 @@ const OrdersModule = () => {
         ) : view === 'table' ? (
           <OrdersTableView
             orders={filtered}
+            payments={listedPayments}
+            failed={paymentsFailed}
+            onRetry={fetchPayments}
             onViewDetail={setDetailOrder}
             renderActions={(order) => <PayLink order={order} />}
           />
         ) : (
-          <motion.div layout className="grid grid-cols-1 gap-4">
+          <div className="space-y-3">
+            <OrdersSummary orders={filtered} payments={listedPayments} showEUR={showEUR} />
+            {paymentsFailed && (
+              <p className="text-center text-xs text-gray-500">
+                پرداخت‌ها دریافت نشد.{' '}
+                <button type="button" onClick={fetchPayments} className="text-[#aa4725] hover:underline">تلاش دوباره</button>
+              </p>
+            )}
             {filtered.map((order) => (
               <OrderCard
                 key={order._id}
                 order={order}
+                payments={listedPayments?.filter((p) => p.order === order._id)}
+                showEUR={showEUR}
+                isStore={role === 'store'}
+                reviewedIds={reviewedIds}
                 onDelete={handleDelete}
                 onViewDetail={setDetailOrder}
-                reviewedIds={reviewedIds}
                 onReview={(o, p) => setReviewTarget({ order: o, product: p })}
-                isStore={role === 'store'}
               />
             ))}
-          </motion.div>
+          </div>
         )}
       </motion.div>
 

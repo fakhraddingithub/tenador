@@ -4,7 +4,7 @@ import { deliveryRows } from "./userOrderReport";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 
-function Thumbnail({ line }) {
+export function Thumbnail({ line, size = 24 }) {
   const [preview, setPreview] = useState(null);
   if (!line.image) return null;
   function show(event) {
@@ -19,7 +19,7 @@ function Thumbnail({ line }) {
       onMouseEnter={show} onMouseLeave={() => setPreview(null)}
       onFocus={show} onBlur={() => setPreview(null)}
       onKeyDown={e => { if (e.key === "Escape") setPreview(null); }}>
-      <Image src={line.image} width={24} height={24} alt="" className="size-6 rounded object-contain" />
+      <Image src={line.image} width={size} height={size} alt="" style={{ width: size, height: size }} className="rounded object-contain" />
       {preview && createPortal(
         <Image src={line.image} alt={line.name} width={152} height={152} style={preview}
           className="pointer-events-none fixed z-[9999] size-[152px] rounded-xl border border-gray-100 bg-white object-contain p-2 shadow-xl" />,

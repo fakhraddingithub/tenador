@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
-import { customerDeliveryRows } from "../src/components/modules/orders/orderTableData.js";
+import { customerDeliveryRows, customerItems, reviewableProduct } from "../src/components/modules/orders/orderTableData.js";
 
 const mongo = await MongoMemoryServer.create();
 process.env.MONGODB_URI_WAREHOUSE = mongo.getUri("warehouse");
@@ -105,6 +105,24 @@ test("table rows split each line by delivery and always add up to the ordered qu
   ]);
   o.deliveryUnavailable = true;
   assert.deepEqual(rows()[0], ["A", "L", "unavailable", 5]);
+});
+
+test("cards keep every item with its services; reviews are offered only for sent products", () => {
+  const items = Array.from({ length: 7 }, (_, i) => ({ product: { _id: `p${i}`, name: `P${i}` }, quantity: 1 }));
+  items[0].flowSelections = [
+    { nodeType: "service", nodeLabel: "زه‌کشی", serviceConfig: [{ title: "کشش", label: "24" }], addonToman: 500 },
+    { nodeType: "category", selectedProductName: "حذف‌شده", selectedProduct: null },
+  ];
+  const o = order("SENT", items);
+  const cards = customerItems(o);
+  assert.equal(cards.length, 7);
+  assert.deepEqual(cards[0].selections.map((s) => [s.name, s.detail, s.addon, s.parts]), [
+    ["زه‌کشی", "کشش: 24", 500, []], ["حذف‌شده", "", 0, []],
+  ]);
+  assert.equal(reviewableProduct(o, items[0]).reviewKey, "product:p0");
+  assert.equal(reviewableProduct(o, { itemType: "used_product", product: { _id: "u" } }).reviewKey, "used:u");
+  assert.equal(reviewableProduct({ ...o, fulfillmentStatus: "PROCESSING" }, items[0]), null);
+  assert.equal(reviewableProduct(o, { product: null }), null);
 });
 
 test("every order status of the model has a customer label", async () => {

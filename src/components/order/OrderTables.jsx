@@ -19,22 +19,22 @@ export const ORDER_STATUS = {
   CANCELED: { label: "لغو شده", cls: "text-red-600 bg-red-50" },
 };
 
-const PAYMENT_ROW_STATUS = {
+export const PAYMENT_ROW_STATUS = {
   PENDING: { label: "در انتظار", cls: "text-amber-700 bg-amber-50" },
   PAID: { label: "موفق", cls: "text-emerald-700 bg-emerald-50" },
   FAILED: { label: "ناموفق", cls: "text-red-600 bg-red-50" },
   REJECTED: { label: "رد شده", cls: "text-red-600 bg-red-50" },
 };
 
-const PAYMENT_METHOD = { ONLINE: "آنلاین", BANK_RECEIPT: "فیش بانکی", WALLET: "کیف پول" };
+export const PAYMENT_METHOD = { ONLINE: "آنلاین", BANK_RECEIPT: "فیش بانکی", WALLET: "کیف پول" };
 
-const formatToman = (n) => (Number(n) || 0).toLocaleString("fa-IR");
+export const formatToman = (n) => (Number(n) || 0).toLocaleString("fa-IR");
 export const formatShortDate = (d) => (d ? new Date(d).toLocaleDateString("fa-IR") : "—");
 
 // globals.css sets `* { direction: rtl }`, which beats dir="ltr" and moves a minus sign to the wrong side.
-const Euro = ({ children }) => <bdi dir="ltr" className="[direction:ltr]">{formatEuroAmount(children)}</bdi>;
+export const Euro = ({ children }) => <bdi dir="ltr" className="[direction:ltr]">{formatEuroAmount(children)}</bdi>;
 
-function Badge({ status, children }) {
+export function Badge({ status, children }) {
   return <span className={`whitespace-nowrap rounded-full px-2 py-0.5 font-bold ${status?.cls || ""}`}>{children}</span>;
 }
 
@@ -47,7 +47,7 @@ function TotalLabel({ note }) {
   );
 }
 
-function StatusCounts({ counts, map }) {
+export function StatusCounts({ counts, map }) {
   return (
     <div className="flex flex-wrap gap-1">
       {counts.map(([status, count]) => (

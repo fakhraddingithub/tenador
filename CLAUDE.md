@@ -673,8 +673,13 @@ barcode or not. If the warehouse DB fails or takes over 4s, the orders still loa
 `src/components/order/OrderTables.jsx` (`OrdersTable`, `PaymentsTable`, each with a total row) is rendered by both
 `/p-admin/users/[userId]` and the «نمای جدولی» of `/p-user/orders` (`OrdersTableView`, choice kept in `localStorage`).
 Totals come from `userOrderReport.js`: canceled orders and unsuccessful payments are left out of the amounts, and the
-row says so. The customer table shows EUR to **every** role on purpose; the customer card view and detail modal still
-show EUR to `store` users only.
+row says so. The customer table shows EUR to **every** role on purpose.
+
+«نمای کارتی» (`OrderCard.jsx`) carries everything the table does, from the same helpers: `OrdersSummary` is the total row,
+`customerItems` (`orderTableData.js`) feeds both views, and badges and status colours come from `OrderTables.jsx`. Every
+line is listed (never «+N»), with its flow products and services under it; the order's payments sit in a `<details>`.
+Order-level EUR shows to every role, but only when the customer has an order with EUR; the per-line EUR and the detail
+modal's EUR stay `store`-only. «ثبت نظر» is offered once per product of a sent order, and never to `store` users.
 
 ### Order address printing (sender addresses)
 

@@ -17,34 +17,69 @@ export function variantSummaryText(item) {
   return ''
 }
 
-/**
- * اقلامِ یک سفارشِ `GET /api/orders` به شکلِ ردیف‌های DeliveryTable: هر قلم به تفکیکِ
- * تحویل‌شده / در مسیر / تحویل‌نشده. قطعیِ انبار «در دسترس نیست» است، نه «تحویل نشده».
- */
-export function customerDeliveryRows(order) {
-  return (order.items ?? []).flatMap((item) => {
+/** تعدادِ هر وضعیتِ تحویل. قطعیِ انبار «در دسترس نیست» است، نه «تحویل نشده». */
+function deliveryParts(order, quantity, delivery) {
+  if (order.deliveryUnavailable) return [['unavailable', quantity]]
+  const { delivered = 0, inTransit = 0 } = delivery ?? {}
+  return [['delivered', delivered], ['inTransit', inTransit], ['pending', quantity - delivered - inTransit]]
+    .filter(([, count]) => count > 0)
+}
+
+/** اقلامِ یک سفارشِ `GET /api/orders` همراهِ انتخاب‌های فرایندشان (محصول و خدمت) — برای نمای کارتی و جدولی. */
+export function customerItems(order) {
+  return (order.items ?? []).map((item) => {
     const quantity = item.itemType === 'used_product' ? 1 : item.quantity
-    const rows = (line, delivery) => {
-      if (order.deliveryUnavailable) return [{ order, line, status: 'unavailable', quantity }]
-      const { delivered = 0, inTransit = 0 } = delivery ?? {}
-      return [['delivered', delivered], ['inTransit', inTransit], ['pending', quantity - delivered - inTransit]]
-        .filter(([, count]) => count > 0)
-        .map(([status, count]) => ({ order, line, status, quantity: count }))
-    }
-    return [
-      ...rows({
+    return {
+      item,
+      quantity,
+      line: {
         name: item.product?.name || 'محصول نامشخص',
         image: item.product?.mainImage || null,
         variant: variantSummaryText(item),
-      }, item.delivery),
-      ...(item.flowSelections ?? [])
-        .filter((s) => s.nodeType === 'category' && s.selectedProduct)
-        .flatMap((s) => rows({
-          name: s.selectedProduct.name || s.selectedProductName || 'محصول نامشخص',
-          image: s.selectedProduct.mainImage || null,
-          variant: s.selectedVariantLabel || variantSummaryText(s),
-          isSelection: true,
-        }, s.delivery)),
-    ]
+      },
+      parts: deliveryParts(order, quantity, item.delivery),
+      selections: (item.flowSelections ?? []).map((s) => {
+        const addon = Number(s.addonToman) || 0
+        if (s.nodeType === 'service') {
+          const config = (s.serviceConfig ?? []).map((c) => [c.title, c.label].filter(Boolean).join(': ')).join('، ')
+          return {
+            isService: true, addon, parts: [], image: null,
+            name: [s.nodeLabel, s.serviceName].filter(Boolean).join(' · ') || 'خدمت',
+            detail: config || s.serviceLabel || '',
+          }
+        }
+        return {
+          addon,
+          name: s.selectedProduct?.name || s.selectedProductName || 'محصول نامشخص',
+          image: s.selectedProduct?.mainImage || null,
+          detail: s.selectedVariantLabel || variantSummaryText(s),
+          // محصولِ حذف‌شده وضعیتِ انبار ندارد
+          parts: s.selectedProduct ? deliveryParts(order, quantity, s.delivery) : [],
+        }
+      }),
+    }
   })
+}
+
+/** همان اقلام به شکلِ ردیف‌های DeliveryTable: یک ردیف برای هر وضعیت. */
+export function customerDeliveryRows(order) {
+  const rows = (line, parts) => parts.map(([status, quantity]) => ({ order, line, status, quantity }))
+  return customerItems(order).flatMap(({ line, parts, selections }) => [
+    ...rows(line, parts),
+    ...selections.flatMap((s) => rows({ name: s.name, image: s.image, variant: s.detail, isSelection: true }, s.parts)),
+  ])
+}
+
+// وضعیت‌های سفارش که اجازه‌ی ثبت نظر می‌دهند (مطابق enum مدل Order)
+const REVIEWABLE_FULFILLMENT = ['SENT', 'DELIVERED']
+
+/** محصولِ قابلِ نظردادنِ یک قلم (نو یا دست دوم) به شکلی که ReviewModal می‌خواهد، یا null */
+export function reviewableProduct(order, item) {
+  if (!REVIEWABLE_FULFILLMENT.includes(order.fulfillmentStatus) || !item.product?._id) return null
+  const isUsed = item.itemType === 'used_product'
+  return {
+    ...item.product,
+    reviewKey: `${isUsed ? 'used' : 'product'}:${item.product._id}`,
+    reviewType: isUsed ? 'used_product' : 'product',
+  }
 }
