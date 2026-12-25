@@ -32,6 +32,8 @@ export default function FilterSidebar({
   // اگر پاس داده شود، به‌جای استخراج سری‌ها از محصولات، همین لیست (مثلاً فقط
   // سری‌های ریشه) به‌عنوان گزینه‌های فیلتر «سری» نمایش داده می‌شود.
   seriesOptions = null,
+  // گزینه‌های «مخاطب هدف» ([{ _id, title }])؛ خالی = این فیلتر در صفحه نیست
+  audienceOptions = [],
   // فیلترهای ویژگیِ پویای دسته‌بندی (دکمه‌های انتخابی + گریدِ رنگ) — کامپوننتِ
   // مشترکِ AttributeFilters همه‌جا از همین props استفاده می‌کند.
   attributeMeta = [],
@@ -85,6 +87,7 @@ export default function FilterSidebar({
       brands: [],
       categories: [],
       sports: [],
+      audiences: [],
       series: [],
       conditions: [],
       minPrice: 0,
@@ -98,6 +101,7 @@ export default function FilterSidebar({
     (filters.brands?.length || 0) +
     (filters.categories?.length || 0) +
     (filters.sports?.length || 0) +
+    (filters.audiences?.length || 0) +
     (filters.series?.length || 0) +
     (filters.conditions?.length || 0) +
     (filters.minPrice > 0 ? 1 : 0) +
@@ -146,6 +150,16 @@ export default function FilterSidebar({
             title="ورزش تخصصی"
             items={sports}
             type="sports"
+            filters={filters}
+            setFilters={setFilters}
+          />
+        )}
+
+        {audienceOptions.length > 0 && (
+          <FilterGroup
+            title="مخاطب هدف"
+            items={audienceOptions}
+            type="audiences"
             filters={filters}
             setFilters={setFilters}
           />

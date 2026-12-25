@@ -12,7 +12,7 @@ import SiteSetting from "base/models/SiteSetting";
 import { getCachedRate } from "@/lib/Exchangerate";
 import { attachListingPrices } from "base/services/priceEngine";
 import { getProductListingPage } from "base/services/productListing.service";
-import { filterAttributesByAudience } from "base/utils/targetAudience";
+import { TARGET_AUDIENCE, buildTargetAudienceMatch, filterAttributesByAudience } from "base/utils/targetAudience";
 import {
   CARD_BRAND_FIELDS,
   CARD_CATEGORY_FIELDS,
@@ -37,6 +37,19 @@ export const getProducts = unstable_cache(
     return getProductListingPage();
   },
   ["all-products-kids-separated-v3"],
+  { revalidate: 10800, tags: ["products"] }
+);
+
+/** تعدادِ کالاهای بچگانه — getProducts آن‌ها را ندارد و فیلترِ «مخاطب هدف» جدا لودشان می‌کند. */
+export const getKidsProductCount = unstable_cache(
+  async () => {
+    await connectToDB();
+    return Product.countDocuments({
+      isActive: true,
+      targetAudience: buildTargetAudienceMatch(TARGET_AUDIENCE.KIDS),
+    });
+  },
+  ["kids-product-count"],
   { revalidate: 10800, tags: ["products"] }
 );
 

@@ -4,12 +4,13 @@ import { notFound } from "next/navigation";
 import ProductListClient from "@/components/templates/products/ProductListClient";
 import SportHero from "@/components/templates/sports/SportHero";
 import ActiveFiltersLine from "@/components/templates/products/ActiveFiltersLine";
-import { getProducts, getFilterableAttributes } from "base/services/product.service";
+import { getProducts, getKidsProductCount, getFilterableAttributes } from "base/services/product.service";
 import { getFirstSport } from "@/lib/sportService";
 import { getCachedRate } from "@/lib/Exchangerate";
 import { applySeoOverrides } from "@/lib/seo/seoFields";
 import { pathSeoKey } from "@/lib/seo/seoKeys";
 import { getPageSeo, seoH1, seoH1Hidden } from "@/lib/seo/pageSeo";
+import { TARGET_AUDIENCE } from "base/utils/targetAudience";
 import SeoIntro from "@/components/seo/SeoIntro";
 
 // داده‌ها با تگِ "products" کش و بعد از تغییرِ ادمین (revalidateContent) باطل می‌شوند؛
@@ -33,17 +34,21 @@ export async function generateMetadata({ searchParams }) {
 }
 
 export default async function ProductsPage({ searchParams }) {
-  const page = listingPage((await searchParams)?.page);
+  const query = await searchParams;
+  const page = listingPage(query?.page);
 
-  const [listing, rate, filterableAttributes, firstSport, seo] = await Promise.all([
+  const [listing, rate, filterableAttributes, firstSport, seo, kidsTotal] = await Promise.all([
     page === 1 ? getProducts() : getProductListingPage({ offset: (page - 1) * 20 }),
     getCachedRate(),
     getFilterableAttributes(),
     getFirstSport(),
     getPageSeo(pathSeoKey("/products")),
+    getKidsProductCount(),
   ]);
 
-  if (page > 1 && (page - 1) * 20 >= listing.totalResults) notFound();
+  // با فیلترِ «بچگانه» لیست از لیستِ پیش‌فرض بلندتر می‌شود و صفحه‌های بیشتری دارد
+  const kidsSelected = [query?.targetAudience].flat().includes(TARGET_AUDIENCE.KIDS);
+  if (page > 1 && (page - 1) * 20 >= listing.totalResults + (kidsSelected ? kidsTotal : 0)) notFound();
 
   return (
     <>
@@ -70,6 +75,7 @@ export default async function ProductsPage({ searchParams }) {
           totalResults={listing.totalResults}
           rate={rate}
           filterableAttributes={filterableAttributes}
+          kidsTotal={kidsTotal}
         />
       </div>
       <SeoIntro blocks={seo?.introBlocks} />

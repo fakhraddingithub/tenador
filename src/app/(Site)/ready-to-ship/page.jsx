@@ -67,7 +67,6 @@ export default async function ReadyToShipPage() {
             totalResults={products.length}
             rate={rate}
             filterableAttributes={filterableAttributes}
-            syncUrl
           />
         ) : (
           <div className="text-center py-20 bg-gray-50 rounded-[6px] border border-dashed border-gray-200">

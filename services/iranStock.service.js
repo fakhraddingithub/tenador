@@ -143,6 +143,7 @@ function toUsedItem(u, base, priceToman, card) {
     category: base.category,
     serie: base.serie,
     attributes: base.attributes,
+    targetAudience: base.targetAudience,
     baseProduct: {
       _id: base._id,
       name: base.name,
@@ -164,7 +165,7 @@ const variantSortKey = (v) => v.entries.map((e) => e.value).join("|");
 // پروژه‌ی انبار بیرون از این اپ بارکدها را جابه‌جا می‌کند و هیچ تگی را باطل نمی‌کند؛
 // پس سقفِ کهنگی همین TTL است. تگ‌ها فقط تغییراتِ همین اپ را فوراً می‌رسانند.
 // (ثبت/ویرایشِ کالای دست‌دوم تگی ندارد؛ همین ۶۰ث آن را هم می‌رساند.)
-export const getIranStockProducts = unstable_cache(loadIranStockProducts, ["iran-stock-products-v2"], {
+export const getIranStockProducts = unstable_cache(loadIranStockProducts, ["iran-stock-products-v3-audience"], {
   revalidate: 60,
   tags: ["products", "orders", "exchange-rate"],
 });

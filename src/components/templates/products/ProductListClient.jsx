@@ -2,6 +2,7 @@
 
 import { matchesSearch } from "@/lib/search";
 import { useState, useMemo, useEffect, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import ProductList from "./ProductList";
 import FilterSidebar, { categoryInSports } from "./FilterSidebar";
 import SearchBar from "./SearchBar";
@@ -14,86 +15,59 @@ import {
   writeAttrFiltersToParams,
   productMatchesAttrFilters,
 } from "@/lib/attributeFilters";
+import { readListingFilters, writeListingFilters } from "@/lib/listingUrlFilters";
+import {
+  TARGET_AUDIENCE,
+  getEffectiveTargetAudienceFilters,
+  targetAudienceListMatches,
+} from "base/utils/targetAudience";
 
-// فیلترهای چندانتخابی → نامِ پارامترِ URL (هر مقدار یک پارامترِ تکراری: ?brand=a&brand=b)
-// conditions: نو/دست‌دوم — فقط لیستی که کالای isUsed دارد («ارسال فوری») گزینه‌اش را نشان می‌دهد
-const LIST_PARAMS = { sports: "sport", categories: "category", brands: "brand", series: "serie", conditions: "condition" };
-const FILTER_PARAMS = ["q", "minPrice", "maxPrice", ...Object.values(LIST_PARAMS)];
+const NO_PRODUCTS = [];
+const KIDS_LISTING = { targetAudience: TARGET_AUDIENCE.KIDS };
+const URL_WRITE_DELAY = 150;
 
-function readFiltersFromParams(sp) {
-  const price = (key) => Math.max(0, Math.floor(Number(sp.get(key)) || 0));
-  return {
-    ...Object.fromEntries(Object.entries(LIST_PARAMS).map(([key, param]) => [key, sp.getAll(param).filter(Boolean)])),
-    minPrice: price("minPrice"),
-    maxPrice: price("maxPrice"),
-  };
-}
+// جستجو و همه‌ی فیلترها در query نوشته و از آن خوانده می‌شوند تا لینکِ صفحه با
+// فیلترهایش قابلِ اشتراک باشد.
+//
+// kidsTotal: لیستِ پیش‌فرضِ فروشگاه کالای بچگانه ندارد؛ تعدادشان جدا می‌آید و خودشان
+// فقط با انتخابِ «بچگانه» لود می‌شوند. لیستی که همه‌چیز را یک‌جا دارد این را نمی‌دهد.
+export default function ProductListClient({ products: initialProducts, totalResults, rate, initialOffset = 0, filterableAttributes = [], kidsTotal = 0 }) {
+  const searchParams = useSearchParams();
+  const [searchTerm, setSearchTerm] = useState(() => searchParams.get("q") || "");
+  const [selection, setSelection] = useState(() => readListingFilters(searchParams));
 
-// syncUrl: جستجو و همه‌ی فیلترها در query نوشته و از آن خوانده می‌شوند تا صفحه با
-// فیلترهایش قابلِ اشتراک باشد. فیلترهای ویژگی از قبل همیشه در URL بودند.
-export default function ProductListClient({ products: initialProducts, totalResults, rate, initialOffset = 0, filterableAttributes = [], syncUrl = false }) {
-  const { products, isLoadingMore, loadedOffset } = useDeferredProducts(
-    initialProducts,
-    totalResults,
-    {},
-    initialOffset,
+  const main = useDeferredProducts(initialProducts, totalResults, {}, initialOffset);
+  const kidsSelected = selection.audiences.includes(TARGET_AUDIENCE.KIDS);
+  const kids = useDeferredProducts(NO_PRODUCTS, kidsSelected ? kidsTotal : 0, KIDS_LISTING);
+  const { loadedOffset } = main;
+  const isLoadingMore = main.isLoadingMore || kids.isLoadingMore;
+  const products = useMemo(
+    () => (kidsSelected ? [...main.products, ...kids.products] : main.products),
+    [kidsSelected, main.products, kids.products],
   );
-  const [searchTerm, setSearchTerm] = useState("");
-  const [filters, setFilters] = useState({
-    brands: [],      // حتماً آرایه خالی باشد
-    categories: [],  // حتماً آرایه خالی باشد
-    sports: [],      // حتماً آرایه خالی باشد
-    series: [],      // حتماً آرایه خالی باشد
-    conditions: [],  // "new" | "used"
-    minPrice: 0,
-    maxPrice: 0, // 0 = بدون سقف
-  });
 
-  // دسته‌ای که به ورزش‌های انتخاب‌شده تعلق ندارد کنار گذاشته می‌شود (مثلاً «راکتِ پدل»
-  // بعد از انتخابِ تنیس)، چه از کلیک بیاید چه از یک لینکِ دست‌کاری‌شده.
-  const categoriesById = new Map(products.map((p) => [String(p.category?._id || p.category), p.category]));
-  // بدونِ کالای دست‌دوم گزینه‌ی «وضعیت کالا» نمایش داده نمی‌شود، پس ?condition= از لینک
-  // نباید بی‌صدا همه‌چیز را پنهان کند
-  const hasUsed = products.some((p) => p.isUsed);
-  const pruneCategories = (next) => ({
-    ...next,
-    categories: (next.categories || []).filter((id) => categoryInSports(categoriesById.get(id), next.sports)),
-    conditions: hasUsed ? (next.conditions || []).filter((c) => c === "new" || c === "used") : [],
-  });
+  const audienceOptions = useMemo(() => {
+    const available = getEffectiveTargetAudienceFilters([
+      ...products.map((p) => p.targetAudience),
+      ...(kidsTotal > 0 ? [TARGET_AUDIENCE.KIDS] : []),
+    ]);
+    return available.map((value) => ({ _id: value, title: value }));
+  }, [products, kidsTotal]);
 
-  const writeUrl = (nextFilters, nextTerm) => {
-    if (!syncUrl || typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    for (const key of [...FILTER_PARAMS, "page"]) params.delete(key); // فیلترِ تازه = صفحه‌ی اول
-    if (nextTerm.trim()) params.set("q", nextTerm);
-    for (const [key, param] of Object.entries(LIST_PARAMS)) {
-      for (const value of nextFilters[key] || []) params.append(param, value);
-    }
-    if (nextFilters.minPrice > 0) params.set("minPrice", String(nextFilters.minPrice));
-    if (nextFilters.maxPrice > 0) params.set("maxPrice", String(nextFilters.maxPrice));
-    const qs = params.toString();
-    window.history.replaceState(null, "", qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
-  };
-
-  const updateFilters = (next) => {
-    const pruned = pruneCategories(next);
-    setFilters(pruned);
-    writeUrl(pruned, searchTerm);
-  };
-  const updateSearch = (term) => {
-    setSearchTerm(term);
-    writeUrl(filters, term);
-  };
-
-  // خواندنِ فیلترها از لینکِ اشتراکی؛ بعد از mount، چون سرور به window دسترسی ندارد
-  useEffect(() => {
-    if (!syncUrl) return;
-    const sp = new URLSearchParams(window.location.search);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSearchTerm(sp.get("q") || "");
-    setFilters(pruneCategories(readFiltersFromParams(sp)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [syncUrl]);
+  // انتخابی که گزینه‌اش در سایدبار دیده نمی‌شود اثر ندارد: دسته‌ی ورزشِ دیگر (مثلاً
+  // «راکتِ پدل» بعد از انتخابِ تنیس) و «وضعیت کالا» در لیستی که کالای دست‌دوم ندارد —
+  // چه از کلیک بیاید چه از لینک، و چه محصولش تازه لود شده باشد.
+  const prune = useMemo(() => {
+    const categoriesById = new Map(products.map((p) => [String(p.category?._id || p.category), p.category]));
+    const hasUsed = products.some((p) => p.isUsed);
+    return (next) => ({
+      ...next,
+      audiences: next.audiences || [],
+      categories: (next.categories || []).filter((id) => categoryInSports(categoriesById.get(id), next.sports)),
+      conditions: hasUsed ? next.conditions || [] : [],
+    });
+  }, [products]);
+  const filters = useMemo(() => prune(selection), [prune, selection]);
 
   // ─────────────────────────────────────────────
   // فیلتر بر اساس ویژگی‌های «قابل فیلتر» (در هر دسته‌بندی) — دکمه‌های انتخابی.
@@ -104,40 +78,77 @@ export default function ProductListClient({ products: initialProducts, totalResu
     () => buildAttributeMeta(filterableAttributes, products),
     [filterableAttributes, products],
   );
+  // با لودِ تدریجی هم ویژگیِ تازه پیدا می‌شود و هم نوعِ ویژگی (بازه/دکمه) عوض می‌شود
+  const attrMetaKey = JSON.stringify(attrMeta.map((m) => [m.name, m.type]));
 
   // فیلترهای اعمال‌شده — شکلِ مشترک: { [name]: [value, ...] }
-  const [attrFilters, setAttrFilters] = useState({});
+  const [attrFilters, setAttrFilters] = useState(() => parseAttrFiltersFromParams(searchParams, attrMeta));
 
-  // ── مقداردهی اولیه از روی URL (کلاینت‌ساید) تا لینکِ به‌اشتراک‌گذاشته همان
-  //    نمای فیلترشده را بازتولید کند. ──
-  useEffect(() => {
-    if (typeof window === "undefined" || attrMeta.length === 0) return;
-    const sp = new URLSearchParams(window.location.search);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAttrFilters(parseAttrFiltersFromParams(sp, attrMeta));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attrMeta.length]);
+  // ── نوشتن در URL ──
+  // با کمی تأخیر: اسلایدرِ قیمت و تایپ ده‌ها تغییر در ثانیه می‌دهند و مرورگرها تعدادِ
+  // replaceState را محدود می‌کنند (سافاری خطا می‌دهد) و آدرس عقب می‌ماند.
+  const pendingWrite = useRef(null); // { timer, filters?, term?, attrs? }
+  const writtenSearch = useRef(null); // آخرین query که خودمان نوشتیم
 
-  // اعمال تغییر فیلتر + همگام‌سازی URL بدون رفرش کامل (داده از قبل در حافظه است).
+  const scheduleUrlWrite = (patch) => {
+    clearTimeout(pendingWrite.current?.timer);
+    const next = { filters, term: searchTerm, attrs: attrFilters, ...pendingWrite.current, ...patch };
+    next.timer = setTimeout(() => {
+      pendingWrite.current = null;
+      const params = writeAttrFiltersToParams(
+        writeListingFilters(new URLSearchParams(window.location.search), next.filters, next.term),
+        next.attrs,
+        // تا لیست کامل نشده، فیلترِ ویژگیِ هنوز لودنشده در آدرس می‌ماند؛ بعدش پارامترِ یتیم پاک می‌شود
+        isLoadingMore ? attrMeta : filterableAttributes,
+      );
+      const qs = params.toString();
+      window.history.replaceState(null, "", qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
+      writtenSearch.current = window.location.search;
+      // به خطِ «فیلترهای فعال»ِ هدر خبر می‌دهیم تا دوباره از URL بخواند.
+      window.dispatchEvent(new Event("products:filters-change"));
+    }, URL_WRITE_DELAY);
+    pendingWrite.current = next;
+  };
+  const cancelUrlWrite = () => {
+    clearTimeout(pendingWrite.current?.timer);
+    pendingWrite.current = null;
+  };
+  useEffect(() => cancelUrlWrite, []);
+
+  const updateFilters = (next) => {
+    const pruned = prune(next);
+    setSelection(pruned);
+    scheduleUrlWrite({ filters: pruned });
+  };
+  const updateSearch = (term) => {
+    setSearchTerm(term);
+    scheduleUrlWrite({ term });
+  };
   const applyAttrFilters = (next) => {
     setAttrFilters(next);
-    if (typeof window === "undefined") return;
-    const params = writeAttrFiltersToParams(
-      new URLSearchParams(window.location.search),
-      next,
-      attrMeta,
-    );
-    const qs = params.toString();
-    window.history.replaceState(
-      null,
-      "",
-      qs ? `${window.location.pathname}?${qs}` : window.location.pathname,
-    );
-
-    // history.replaceState رویدادی منتشر نمی‌کند؛ به هدر اطلاع می‌دهیم تا خطِ
-    // «فیلترهای فعال» را دوباره از URL بخواند.
-    window.dispatchEvent(new Event("products:filters-change"));
+    scheduleUrlWrite({ attrs: next });
   };
+
+  // ── خواندن از URL ── وقتی آدرس را چیزی غیر از خودمان عوض کرده (Back/Forward یا
+  // لینکِ /products از منو)، وگرنه لیست با فیلتری می‌ماند که در آدرس نیست.
+  const query = searchParams.toString();
+  useEffect(() => {
+    if (window.location.search === writtenSearch.current) return;
+    writtenSearch.current = null;
+    cancelUrlWrite();
+    const params = new URLSearchParams(window.location.search);
+    setSearchTerm(params.get("q") || "");
+    setSelection(readListingFilters(params));
+    setAttrFilters(parseAttrFiltersFromParams(params, attrMeta));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+
+  // ویژگیِ تازه‌لودشده فیلترش را از URL می‌گیرد؛ تغییرِ نوشته‌نشده‌ی کاربر دست نمی‌خورد
+  useEffect(() => {
+    if (pendingWrite.current) return;
+    setAttrFilters(parseAttrFiltersFromParams(new URLSearchParams(window.location.search), attrMeta));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attrMetaKey]);
 
   // منطق فیلترینگ فوق حرفه‌ای
   const filteredProducts = useMemo(() => {
@@ -180,7 +191,11 @@ export default function ProductListClient({ products: initialProducts, totalResu
       const matchesCondition = !filters.conditions?.length ||
                                filters.conditions.includes(product.isUsed ? "used" : "new");
 
-      return matchesQuery && matchesBrand && matchesSport && matchesCategory && matchesSerie && matchesPrice && matchesAttributes && matchesCondition;
+      // فیلتر مخاطب هدف — «یونی سکس» هم مردانه است هم زنانه، و هرگز بچگانه نیست
+      const matchesAudience = filters.audiences.length === 0 ||
+                              filters.audiences.some((a) => targetAudienceListMatches([product.targetAudience], a));
+
+      return matchesAudience && matchesQuery && matchesBrand && matchesSport && matchesCategory && matchesSerie && matchesPrice && matchesAttributes && matchesCondition;
     });
   }, [searchTerm, filters, products, attrFilters, attrMeta]);
 
@@ -202,6 +217,7 @@ export default function ProductListClient({ products: initialProducts, totalResu
         <FilterSidebar
           initialProducts={products}
           filters={filters}
+          audienceOptions={audienceOptions}
           setFilters={updateFilters}
           attributeMeta={attrMeta}
           attrFilters={attrFilters}
@@ -225,14 +241,16 @@ export default function ProductListClient({ products: initialProducts, totalResu
           <ProductList
             products={filteredProducts}
               loadedOffset={loadedOffset}
-              totalResults={filteredProducts.length === products.length && (isLoadingMore || loadedOffset > 0) ? totalResults : undefined}
+              totalResults={!kidsSelected && filteredProducts.length === products.length && (isLoadingMore || loadedOffset > 0) ? totalResults : undefined}
             rate={rate}
             onAddToCart={(p) => console.log("Added", p)}
             onToggleWishlist={(p) => console.log("Wishlist", p)}
           />
         ) : (
           <div className="text-center py-20 bg-gray-50 rounded-[6px] border border-dashed border-gray-200">
-            <p className="text-gray-400 font-bold">محصولی با این مشخصات پیدا نشد :(</p>
+            <p className="text-gray-400 font-bold">
+              {isLoadingMore ? "در حال جستجو بین محصولات…" : "محصولی با این مشخصات پیدا نشد :("}
+            </p>
           </div>
         )}
       </main>
