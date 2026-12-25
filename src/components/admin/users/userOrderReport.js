@@ -62,12 +62,18 @@ export function itemRows(orders) {
   ));
 }
 
-export function deliveryRows(orders, filter = "all") {
+// An in-transit item (customer rows only) is not delivered yet; an unknown one is in neither filter.
+export function filterDelivery(rows, filter) {
+  if (filter === "delivered") return rows.filter(row => row.status === "delivered");
+  if (filter === "pending") return rows.filter(row => row.status === "pending" || row.status === "inTransit");
+  return rows;
+}
+
+export function deliveryRows(orders) {
   return orders.flatMap(order => (order.lines || []).flatMap(line => {
     const quantities = new Map();
     for (const part of line.parts) {
       const status = part.unavailable ? "unavailable" : part.status === "DELIVERED" ? "delivered" : "pending";
-      if (filter !== "all" && filter !== status) continue;
       quantities.set(status, (quantities.get(status) || 0) + part.quantity);
     }
     return Array.from(quantities, ([status, quantity]) => ({ order, line, status, quantity }));

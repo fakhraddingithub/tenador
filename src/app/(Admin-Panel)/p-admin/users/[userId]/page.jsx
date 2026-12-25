@@ -441,7 +441,11 @@ export default function AdminUserDetailsPage() {
           {can('orders.view') && (
             <Card>
               <SectionTitle icon={Package} title="اقلام سفارش‌داده‌شده" />
-              <UserItems key={user._id} orders={orders} />
+              <UserItems key={user._id} rows={deliveryRows(orders)} renderCode={order => (
+                <Link prefetch={false} className="hover:underline" href={`/p-admin/admin-orders/${order._id}`}>
+                  {order.trackingCode || order._id}
+                </Link>
+              )} />
             </Card>
           )}
 

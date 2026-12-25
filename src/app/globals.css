@@ -708,3 +708,11 @@
   }
 }
 
+/* سافاری آیفون با فوکوس روی ورودی‌ای که فونتش زیر 16px باشد صفحه را زوم می‌کند.
+   فقط iOS این @supports را می‌پذیرد، پس ظاهر بقیه‌ی دستگاه‌ها عوض نمی‌شود. ورودی‌هایی که خودشان
+   بزرگ‌ترند (text-lg به بالا) کنار گذاشته شده‌اند تا کوچک نشوند. زومِ دستیِ کاربر سر جایش است. */
+@supports (-webkit-touch-callout: none) {
+  :is(input, textarea, select, [contenteditable="true"]):not([class*="text-lg"], [class*="text-xl"], [class*="text-2xl"]) {
+    font-size: 16px !important;
+  }
+}

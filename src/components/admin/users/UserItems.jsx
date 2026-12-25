@@ -1,6 +1,5 @@
 import { useState } from "react";
-import Link from "next/link";
-import { deliveryRows } from "./userOrderReport";
+import { filterDelivery } from "./userOrderReport";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 
@@ -31,16 +30,16 @@ export function Thumbnail({ line, size = 24 }) {
 
 const filters = [["delivered", "تحویل داده شده"], ["pending", "تحویل داده نشده"]];
 
-export function DeliveryTable({ rows, withOrder = false }) {
+export function DeliveryTable({ rows, renderCode }) {
   return (
-    <div className={withOrder ? "max-h-[480px] overflow-auto" : ""}>
+    <div className={renderCode ? "max-h-[480px] overflow-auto" : ""}>
       <table className="w-full text-right text-xs">
         <thead className="sticky top-0 bg-white text-gray-500">
           <tr>
             <th className="p-2">کالا</th>
             <th className="w-16 p-2 text-center">تعداد</th>
             <th className="w-32 p-2">وضعیت</th>
-            {withOrder && <th className="w-36 p-2">کد سفارش</th>}
+            {renderCode && <th className="w-36 p-2">کد سفارش</th>}
           </tr>
         </thead>
         <tbody>
@@ -62,10 +61,7 @@ export function DeliveryTable({ rows, withOrder = false }) {
                   : status === "pending" ? <span className="text-amber-800">تحویل داده نشده</span>
                   : "اطلاعات در دسترس نیست"}
               </td>
-              {withOrder && <td className="p-2">
-                <Link prefetch={false} className="font-mono font-bold text-[var(--color-primary)] hover:underline"
-                  href={`/p-admin/admin-orders/${order._id}`}>{order.trackingCode || order._id}</Link>
-              </td>}
+              {renderCode && <td className="p-2 font-mono font-bold text-[var(--color-primary)]">{renderCode(order)}</td>}
             </tr>
           ))}
         </tbody>
@@ -75,9 +71,10 @@ export function DeliveryTable({ rows, withOrder = false }) {
   );
 }
 
-export default function UserItems({ orders }) {
+/** rows: ردیف‌های DeliveryTable از همه‌ی سفارش‌ها؛ renderCode: لینک یا دکمه‌ی کد سفارش */
+export default function UserItems({ rows: allRows, renderCode }) {
   const [filter, setFilter] = useState("all");
-  const rows = deliveryRows(orders, filter);
+  const rows = filterDelivery(allRows, filter);
   return <>
     <div className="mb-3 flex flex-wrap items-center gap-2">
       {filters.map(([key, label]) => (
@@ -91,6 +88,6 @@ export default function UserItems({ orders }) {
         {rows.reduce((n, row) => n + row.quantity, 0).toLocaleString("fa-IR")} عدد
       </span>
     </div>
-    <DeliveryTable rows={rows} withOrder />
+    <DeliveryTable rows={rows} renderCode={renderCode} />
   </>;
 }

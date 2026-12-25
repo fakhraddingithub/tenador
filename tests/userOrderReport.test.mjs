@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import { orderWorkbook } from "../src/components/admin/users/orderWorkbook.js";
 import { userOrderLines } from "../services/userOrderLines.js";
-import { orderPayment, deliveryRows, receiptAmounts, formatEuroAmount, orderTotals, paymentTotals } from "../src/components/admin/users/userOrderReport.js";
+import { orderPayment, deliveryRows, filterDelivery, receiptAmounts, formatEuroAmount, orderTotals, paymentTotals } from "../src/components/admin/users/userOrderReport.js";
 
 test("numeric payment badges, signed remaining amounts and receipt-specific EUR", () => {
   const order = { _id: "a", priceEUR: 100, paymentsEUR: [
@@ -99,13 +99,14 @@ function sample() {
 
 test("delivery groups quantities and includes all unassigned units in pending", () => {
   const order = sample();
-  const rows = status => deliveryRows([order], status).map(r => [r.status, r.quantity]);
+  const rows = status => filterDelivery(deliveryRows([order]), status).map(r => [r.status, r.quantity]);
   assert.deepEqual(rows(), [["delivered", 1], ["pending", 4]]);
   assert.deepEqual(rows("pending"), [["pending", 4]]);
   assert.deepEqual(rows("delivered"), [["delivered", 1]]);
   order.lines = userOrderLines(order, [], [], "قطع ارتباط");
   assert.deepEqual(rows("pending"), []);
   assert.deepEqual(rows(), [["unavailable", 5]]);
+  assert.equal(filterDelivery([{ status: "inTransit" }], "pending").length, 1);
 });
 
 test("xlsx round trip preserves item quantities, RTL layout, receipt links and numeric amounts", async () => {

@@ -1,6 +1,7 @@
 'use client'
 
 import { OrdersTable, PaymentsTable, ORDER_STATUS, formatShortDate } from '@/components/order/OrderTables'
+import UserItems from '@/components/admin/users/UserItems'
 import { orderPayment, receiptAmounts } from '@/components/admin/users/userOrderReport'
 import { FULFILLMENT_STATUS } from '@/components/modules/payments/constants'
 import { customerDeliveryRows } from './orderTableData'
@@ -44,6 +45,13 @@ export default function OrdersTableView({ orders, payments, failed, onRetry, onV
     delivery: customerDeliveryRows(order),
   }))
 
+  const renderCode = (order) => (
+    <button type="button" onClick={() => onViewDetail(order)}
+      className="hover:text-[var(--color-primary)] hover:underline">
+      {order.trackingCode || '—'}
+    </button>
+  )
+
   return (
     <div className="space-y-4">
       <Section title="سفارش‌ها" count={orders.length}>
@@ -51,13 +59,12 @@ export default function OrdersTableView({ orders, payments, failed, onRetry, onV
           rows={rows}
           statusMap={CUSTOMER_STATUS}
           renderActions={renderActions}
-          renderCode={(order) => (
-            <button type="button" onClick={() => onViewDetail(order)}
-              className="hover:text-[var(--color-primary)] hover:underline">
-              {order.trackingCode || '—'}
-            </button>
-          )}
+          renderCode={renderCode}
         />
+      </Section>
+
+      <Section title="اقلام سفارش‌داده‌شده">
+        <UserItems rows={rows.flatMap((row) => row.delivery)} renderCode={renderCode} />
       </Section>
 
       <Section title="پرداخت‌ها" count={payments?.length}>

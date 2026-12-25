@@ -673,7 +673,8 @@ barcode or not. If the warehouse DB fails or takes over 4s, the orders still loa
 `src/components/order/OrderTables.jsx` (`OrdersTable`, `PaymentsTable`, each with a total row) is rendered by both
 `/p-admin/users/[userId]` and the «نمای جدولی» of `/p-user/orders` (`OrdersTableView`, choice kept in `localStorage`).
 Totals come from `userOrderReport.js`: canceled orders and unsuccessful payments are left out of the amounts, and the
-row says so. The customer table shows EUR to **every** role on purpose.
+row says so. The customer table shows EUR to **every** role on purpose. «اقلام سفارش‌داده‌شده» (`UserItems`,
+same two filters) is shared by both pages too; `filterDelivery` counts an in-transit item as not delivered.
 
 «نمای کارتی» (`OrderCard.jsx`) carries everything the table does, from the same helpers: `OrdersSummary` is the total row,
 `customerItems` (`orderTableData.js`) feeds both views, and badges and status colours come from `OrderTables.jsx`. Every
@@ -1922,6 +1923,20 @@ those values. Colour is single-select (`?Color=a&Color=b` keeps the first).
 npm run test:attribute-filters
 ```
 
+### Listing filters in the URL (`/products`, `/ready-to-ship`)
+
+Every filter of `ProductListClient` (search, sport, target audience, category, brand, serie, condition, price, attributes)
+is in the query, so a filtered link can be copied. `src/lib/listingUrlFilters.js` reads/writes all but the attributes; a new
+list filter = one entry in `LIST_PARAMS`. Initial state comes from `useSearchParams` (already filtered in the server HTML); a URL
+changed by anything else (Back, a menu link) is read again. Writes wait 150ms, because browsers cap `replaceState` calls.
+
+**The default listing has no kids products** (`buildStorefrontAudienceMatch`). `/products` gets only their count
+(`kidsTotal`) and the client loads them when «بچگانه» is selected. `/ready-to-ship` has everything in memory and passes none.
+
+```bash
+npm run test:attribute-filters
+```
+
 ### «کالاهای در دسترس ارسال فوری» (`/ready-to-ship`)
 
 Products physically in an Iran warehouse right now, with a count per variant on each card. Same
@@ -2163,6 +2178,7 @@ npm run verify:audit-trail   # real HTTP against a built app on a throwaway DB
 - **RTL/Persian first:** The app is fully right-to-left. UI components use Vazirmatn font (loaded in `src/app/globals.css`). Always consider RTL layout when building new UI. Farsi inline comments are common throughout the codebase.
 - **Images via ImageKit (migrated from Cloudinary):** Uploads go through `POST /api/upload` using the ImageKit SDK; coach-document PDFs are uploaded as private files and served through the signed-URL proxy at `src/app/api/files/pdf/route.js`. `next/image` uses a custom loader (`src/lib/imagekitLoader.js`) so Vercel image optimization is bypassed entirely; the loader still passes through legacy `res.cloudinary.com` URLs until the DB migration (`scripts/migrate-cloudinary-to-imagekit*.mjs`) is fully done, and skips transforms for SVGs (adds `tr=orig-true` to stop ImageKit rasterizing them). Never use local `/public` for user-uploaded content.
 - **React Compiler is enabled** (`reactCompiler: true` in `next.config.mjs`) — don't add manual `useMemo`/`useCallback` for plain render memoization.
+- **iPhone input zoom:** Safari zooms the page when an input under 16px gets focus. The last rule of `globals.css` lifts inputs to 16px on iOS only; an input larger than that must use `text-lg`/`text-xl`/`text-2xl` to keep its size there.
 - **Tailwind v4:** No `tailwind.config.js` — configuration is done via CSS variables in `globals.css`. Primary color: `#aa4725`, secondary: `#ffbf00`.
 - **Mixed JS/JSX:** Most files are `.js` or `.jsx`, not TypeScript. `tsconfig.json` exists but `strict` is off.
 - **Path aliases:** `@/*` maps to `src/*`; `base/*` maps to the repo root.

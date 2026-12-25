@@ -41,9 +41,10 @@ export default function Sidebar({ isOpen, setIsOpen }) {
     }
   }
 
+  // دسکتاپ: ارتفاع ثابت زیر نوبار (۷۵px) و چسبان، تا دکمه‌ی خروج در صفحه‌ی بلند هم دیده شود
   return (
     <aside className={`
-      fixed inset-y-0 right-0 z-40 w-72 border-l pt-16 lg:pt-0 border-[hsl(var(--border))] bg-white transition-transform duration-300 ease-in-out lg:static lg:translate-x-0
+      fixed inset-y-0 right-0 z-40 w-72 border-l pt-16 lg:pt-0 border-[hsl(var(--border))] bg-white transition-transform duration-300 ease-in-out lg:sticky lg:top-[75px] lg:bottom-auto lg:z-10 lg:h-[calc(100dvh-75px)] lg:shrink-0 lg:translate-x-0
       ${isOpen ? 'translate-x-0' : 'translate-x-full'}
     `}>
       <div className="flex h-full flex-col">
