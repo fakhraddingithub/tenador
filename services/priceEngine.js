@@ -6,7 +6,8 @@
  * مسئولیت‌ها:
  *  1. دریافت نرخ ارز (یورو → تومان) از cache
  *  2. اعمال FlashSale
- *  3. اعمال DiscountRule (product / category / serie / brand / global / userRole / userLevel / cartValue)
+ *  3. اعمال DiscountRule (product / variant / category / serie / brand / global / userRole / userLevel / cartValue)
+ *     با شرط‌هایش: حداقل سبد، حداکثر استفاده کل، فقط اولین سفارش
  *  4. اعمال کوپن (با بررسی محدودیت استفاده)
  *  5. محاسبه کردیت مربی بر اساس CoachCredit
  *
@@ -22,7 +23,7 @@ import FlashSale from "base/models/FlashSale";
 import Coupon from "base/models/Coupon";
 import Order from "base/models/Order";
 import QuantityDiscount from "base/models/QuantityDiscount";
-import { ruleBrandFilterPasses } from "base/utils/discountMatch";
+import { ruleBrandFilterPasses, ruleConditionsPass } from "base/utils/discountMatch";
 import { resolveServiceSelection } from "@/lib/serviceConfig";
 import { resolveOrderedSelections } from "@/lib/flowConditions";
 import { buildStepSequence } from "@/lib/flowTraversal";
@@ -45,13 +46,28 @@ export async function getRate() {
 // 2. بارگذاری قوانین تخفیف مرتبط با یک محصول
 // ---------------------------------------------------------------------------
 
+/** کاربرِ واردشده‌ای که هیچ سفارشِ لغونشده‌ای ندارد. مهمان «نامعلوم» است، پس تخفیفِ اولین سفارش نمی‌گیرد. */
+async function isFirstOrder(user, exceptOrderId = null) {
+  if (!user?.userId) return false;
+  return !(await Order.exists({
+    user: user.userId,
+    fulfillmentStatus: { $ne: "CANCELED" },
+    ...(exceptOrderId && { _id: { $ne: exceptOrderId } }),
+  }));
+}
+
 /**
  * @param {Object} product  - lean product document (باید brand, category, serie داشته باشد)
  * @param {Object|null} user - decoded token payload (role, level, userId)
- * @param {number} cartValueToman - مجموع سبد خرید به تومان (برای نوع cartValue)
+ * @param {number} cartValueToman - مجموع سبد خرید به تومان (برای «حداقل سبد»)
+ * @param {Object} [options]
+ * @param {Object[]} [options.variants]  واریانت‌هایی که قوانینِ نوعِ variant برایشان خوانده شود
+ * @param {Array} [options.heldRules]    → ruleConditionsPass
+ * @param {Function} [options.firstOrder] پاسخِ مشترکِ «اولین سفارش» برای همه‌ی اقلامِ یک سبد
  * @returns {Promise<Object[]>} - قوانین تخفیف مرتبط مرتب‌شده بر اساس priority
  */
-export async function loadActiveRules(product, user = null, cartValueToman = 0) {
+export async function loadActiveRules(product, user = null, cartValueToman = 0, options = {}) {
+  const { variants = [], heldRules, firstOrder = () => isFirstOrder(user) } = options;
   const now = new Date();
 
   const toId = (v) => (v ? new mongoose.Types.ObjectId(v.toString()) : null);
@@ -67,6 +83,8 @@ export async function loadActiveRules(product, user = null, cartValueToman = 0) 
   if (brandId)   typeQueries.push({ type: "brand",   targets: { $in: [brandId]   } });
   if (categoryId)typeQueries.push({ type: "category",targets: { $in: [categoryId]} });
   if (serieId)   typeQueries.push({ type: "serie",   targets: { $in: [serieId]   } });
+
+  if (variants.length) typeQueries.push({ type: "variant", targets: { $in: variants.map((v) => toId(v._id)) } });
 
   // قوانین مرتبط با نقش کاربر
   if (user?.role) {
@@ -91,8 +109,35 @@ export async function loadActiveRules(product, user = null, cartValueToman = 0) 
     .sort({ priority: 1 }) // عدد کمتر = اولویت بالاتر
     .lean();
 
-  // زیرفیلتر برند برای قوانین category — منطقِ مشترک در utils/discountMatch
-  return rules.filter((r) => ruleBrandFilterPasses(r, brandId));
+  // زیرفیلتر برند و شرط‌ها — منطقِ مشترک در utils/discountMatch
+  const matched = rules.filter((r) => ruleBrandFilterPasses(r, brandId) && ruleConditionsPass(r, { cartValueToman, heldRules }));
+  // سفارش‌ها فقط وقتی خوانده می‌شوند که قانونی واقعاً این شرط را داشته باشد
+  if (!matched.some((r) => r.conditions?.onlyFirstOrders) || (await firstOrder())) return matched;
+  return matched.filter((r) => !r.conditions?.onlyFirstOrders);
+}
+
+/** جمعِ تخفیفِ قوانینِ مرتب‌شده روی یک قیمت: اولین قانون + قوانینِ قابلِ ترکیب، حداکثر تا خودِ قیمت */
+function applyRules(rules, basePriceToman, rate) {
+  let total = 0;
+  const applied = rules.filter((r, idx) => idx === 0 || r.combinable);
+  for (const r of applied) {
+    const amt =
+      r.discount.kind === "percent"
+        ? Math.min(
+            Math.floor(basePriceToman * (r.discount.value / 100)),
+            r.discount.maxAmount ?? Infinity
+          )
+        : eurToToman(r.discount.value, rate); // مقادیر ثابت هم به تومان تبدیل می‌شوند
+    total += Math.max(0, amt);
+  }
+  const discountAmount = Math.min(total, basePriceToman);
+  return {
+    basePriceToman,
+    finalPriceToman: basePriceToman - discountAmount,
+    discountAmount,
+    discountPercent: basePriceToman > 0 ? Math.round((discountAmount / basePriceToman) * 100) : 0,
+    appliedRules: applied.map((r) => ({ id: r._id.toString(), type: r.type, title: r.title })),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -111,15 +156,17 @@ export async function loadActiveRules(product, user = null, cartValueToman = 0) 
  *   finalPriceToman: number,
  *   discountAmount: number,
  *   discountPercent: number,
- *   appliedRules: Array<{id: string, type: string, title: string}>
+ *   appliedRules: Array<{id: string, type: string, title: string}>,
+ *   variantPrices?: Object  قیمتِ واریانت‌هایی از options.variants که قانونِ نوعِ variant دارند (کلید: _id)؛
+ *                           بقیه‌ی واریانت‌ها همان discountPercentِ محصول را می‌گیرند
  * }>}
  */
-export async function computeProductPrice(product, rate, user = null, cartValueToman = 0) {
+export async function computeProductPrice(product, rate, user = null, cartValueToman = 0, options = {}) {
   const basePriceToman = eurToToman(product.basePrice || 0, rate);
 
   // Independent reads overlap. Capture failures immediately, but only surface
   // a rule failure when no flash sale applies (the existing precedence).
-  const rulesPromise = loadActiveRules(product, user, cartValueToman)
+  const rulesPromise = loadActiveRules(product, user, cartValueToman, options)
     .then(rules => ({ rules }), error => ({ error }));
 
   // --- FlashSale (بالاترین اولویت) ---
@@ -147,55 +194,19 @@ export async function computeProductPrice(product, rate, user = null, cartValueT
   const rulesResult = await rulesPromise;
   if (rulesResult.error) throw rulesResult.error;
   const rules = rulesResult.rules;
+  const result = applyRules(rules.filter((r) => r.type !== "variant"), basePriceToman, rate);
 
-  if (!rules.length) {
-    return {
-      basePriceToman,
-      finalPriceToman: basePriceToman,
-      discountAmount: 0,
-      discountPercent: 0,
-      appliedRules: [],
-    };
+  for (const v of options.variants || []) {
+    const targetsVariant = (r) => r.type === "variant" && r.targets.some((t) => String(t) === String(v._id));
+    if (!rules.some(targetsVariant)) continue;
+    result.variantPrices ??= {};
+    result.variantPrices[String(v._id)] = applyRules(
+      rules.filter((r) => r.type !== "variant" || targetsVariant(r)),
+      eurToToman(v.price || product.basePrice || 0, rate),
+      rate
+    );
   }
-
-  // محاسبه مقدار تخفیف هر قانون
-  const candidates = rules.map((r) => {
-    const amt =
-      r.discount.kind === "percent"
-        ? Math.min(
-            Math.floor(basePriceToman * (r.discount.value / 100)),
-            r.discount.maxAmount ?? Infinity
-          )
-        : eurToToman(r.discount.value, rate); // مقادیر ثابت هم به تومان تبدیل می‌شوند
-    return { rule: r, amount: Math.max(0, amt) };
-  });
-
-  // اعمال اولین قانون + قوانین combinable
-  let totalDiscount = 0;
-  const appliedRules = [];
-
-  candidates.forEach((c, idx) => {
-    if (idx === 0 || c.rule.combinable) {
-      totalDiscount += c.amount;
-      appliedRules.push({
-        id:    c.rule._id.toString(),
-        type:  c.rule.type,
-        title: c.rule.title,
-      });
-    }
-  });
-
-  // سقف تخفیف = قیمت پایه
-  totalDiscount = Math.min(totalDiscount, basePriceToman);
-  const finalPriceToman = basePriceToman - totalDiscount;
-
-  return {
-    basePriceToman,
-    finalPriceToman,
-    discountAmount: totalDiscount,
-    discountPercent: basePriceToman > 0 ? Math.round((totalDiscount / basePriceToman) * 100) : 0,
-    appliedRules,
-  };
+  return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -225,8 +236,8 @@ function ruleMatchesProduct(rule, product) {
  * به هر محصول می‌چسباند.
  *
  * ⚠️ این تابع قیمتِ «کاربر مهمان» را محاسبه می‌کند (FlashSale + قوانین
- * global/product/brand/category/serie). تخفیف‌های مخصوص نقش/سطح کاربر اینجا
- * اعمال نمی‌شوند چون نتیجه روی همه‌ی بازدیدکننده‌ها cache می‌شود؛ صفحه‌ی جزئیات
+ * global/product/brand/category/serie). تخفیف‌های مخصوص نقش/سطح کاربر، اولین سفارش
+ * و حداقل سبد اینجا اعمال نمی‌شوند چون نتیجه روی همه‌ی بازدیدکننده‌ها cache می‌شود؛ صفحه‌ی جزئیات
  * محصول در صورت لاگین‌بودن کاربر قیمت دقیق را از price API می‌گیرد.
  *
  * هدف اصلی: حذف N درخواست price-API به ازای N کارت محصول — کل لیست با فقط
@@ -278,37 +289,26 @@ export async function attachListingPrices(products, rate) {
     loadQuantityDiscountMap(products),
   ]);
 
+  const listingRules = rules.filter((r) => ruleConditionsPass(r) && !r.conditions?.onlyFirstOrders);
   const flashByProduct = new Map(flashes.map((f) => [f.productId.toString(), f]));
 
   return products.map((p) => {
     const basePriceToman = eurToToman(p.basePrice || 0, rate);
     const flash = flashByProduct.get(p._id.toString());
 
-    let finalPriceToman = basePriceToman;
-    let discountAmount = 0;
+    let finalPriceToman;
+    let discountAmount;
 
     if (flash) {
       const flashPriceToman = eurToToman(flash.flashPrice, rate);
       finalPriceToman = flashPriceToman;
       discountAmount = Math.max(0, basePriceToman - flashPriceToman);
     } else {
-      const matched = rules.filter((r) => ruleMatchesProduct(r, p));
-      let total = 0;
-      matched.forEach((r, idx) => {
-        if (idx === 0 || r.combinable) {
-          const amt =
-            r.discount.kind === "percent"
-              ? Math.min(
-                  Math.floor(basePriceToman * (r.discount.value / 100)),
-                  r.discount.maxAmount ?? Infinity
-                )
-              : eurToToman(r.discount.value, rate);
-          total += Math.max(0, amt);
-        }
-      });
-      total = Math.min(total, basePriceToman);
-      finalPriceToman = basePriceToman - total;
-      discountAmount = total;
+      ({ finalPriceToman, discountAmount } = applyRules(
+        listingRules.filter((r) => ruleMatchesProduct(r, p)),
+        basePriceToman,
+        rate
+      ));
     }
 
     return {
@@ -644,6 +644,7 @@ export async function buildFlowAddonResolver(cartItems, productMap, rate) {
  * @param {Object[]} cartItems  - [{ productId, variantId?, quantity }]
  * @param {Object|null} user    - decoded token (userId, role, level)
  * @param {string|null} couponCode
+ * @param {Object|null} order   - سفارشِ موجودی که این اقلام به آن افزوده می‌شوند (_id, subtotalPrice, discountRules)
  * @returns {Promise<{
  *   items: Array,
  *   subtotalToman: number,
@@ -655,7 +656,7 @@ export async function buildFlowAddonResolver(cartItems, productMap, rate) {
  *   rate: number
  * }>}
  */
-export async function computeCartPrice(cartItems, user = null, couponCode = null) {
+export async function computeCartPrice(cartItems, user = null, couponCode = null, order = null) {
   await connectToDB();
 
   const rate = await getRate();
@@ -694,8 +695,8 @@ export async function computeCartPrice(cartItems, user = null, couponCode = null
   // resolver افزوده‌ی فرایند سفارش (یک‌بار batch می‌گیرد)
   const resolveFlowAddon = await buildFlowAddonResolver(cartItems, productMap, rate);
 
-  // محاسبه موقت subtotal برای قوانین cartValue
-  let subtotalToman = 0;
+  // محاسبه موقت subtotal برای «حداقل سبد»
+  let subtotalToman = order?.subtotalPrice || 0;
   for (const ci of cartItems) {
     const isUsed = ci.itemType === "used_product" || !!ci.usedProductId;
 
@@ -716,13 +717,24 @@ export async function computeCartPrice(cartItems, user = null, couponCode = null
     }
   }
 
+  let firstOrderPromise;
+  const firstOrder = () => (firstOrderPromise ??= isFirstOrder(user, order?._id));
+  const priceResults = await Promise.all(cartItems.map((ci) => {
+    const p = ci.itemType === "used_product" || ci.usedProductId ? null : productMap.get(ci.productId);
+    if (!p) return null;
+    const v = ci.variantId ? variantMap.get(ci.variantId) : null;
+    return computeProductPrice(p, rate, user, subtotalToman, {
+      variants: v ? [v] : [], firstOrder, heldRules: order?.discountRules,
+    });
+  }));
+
   // محاسبه قیمت هر آیتم
   const enrichedItems = [];
   // خطاهای اعتبارسنجیِ پیکربندیِ خدمت — نمایش در سبد، ردِ قطعی در چک‌اوت
   const flowConfigErrors = [];
   let totalDiscount = 0;
 
-  for (const ci of cartItems) {
+  for (const [index, ci] of cartItems.entries()) {
     const isUsed = ci.itemType === "used_product" || !!ci.usedProductId;
 
     if (isUsed) {
@@ -767,12 +779,13 @@ export async function computeCartPrice(cartItems, user = null, couponCode = null
       const basePriceToman = eurToToman(eurPrice, rate);
       const qty = Math.max(1, ci.quantity || 1);
 
-      const priceResult = await computeProductPrice(p, rate, user, subtotalToman);
+      const priceResult = priceResults[index];
+      const ownPrice = v && priceResult.variantPrices?.[String(v._id)];
 
-      let unitFinalPrice = priceResult.finalPriceToman;
-      let unitDiscount   = priceResult.discountAmount;
-      const appliedRules = [...priceResult.appliedRules];
-      if (v?.price) {
+      let unitFinalPrice = (ownPrice || priceResult).finalPriceToman;
+      let unitDiscount   = (ownPrice || priceResult).discountAmount;
+      const appliedRules = [...(ownPrice || priceResult).appliedRules];
+      if (v?.price && !ownPrice) {
         const variantBase = eurToToman(v.price, rate);
         unitDiscount   = Math.min(
           Math.floor(variantBase * (priceResult.discountPercent / 100)),

@@ -31,6 +31,7 @@ async function checkout(body, { auth = { userId: 'user' }, replay = null, price 
       calls.push('price'); return { items: [{ productId: 'product', quantity: 1, unitPrice: price }], subtotalToman: price + 100,
         discountToman: 50, couponDiscountToman: 50, finalTotalToman: price, coupon };
     } },
+    'base/services/discountUsage.service': { claimDiscountUses: async () => {}, discountRuleIdsOf: () => [], refreshLimitedDiscountPrices: async () => {} },
     'base/services/notificationService': { notifyNewOrder: async () => {}, notifyCoachStudentOrder: async () => {} },
     '@/lib/usedTrackingAuto': { autoAssignUsedProductTracking: async () => {} },
     '@/lib/trackingReservation': { usedProductsReservationError: async () => null },

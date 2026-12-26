@@ -39,6 +39,7 @@
  */
 
 import mongoose from "mongoose";
+import { adjustDiscountUses } from "base/services/discountUsage.service";
 import { refundOrderWallet } from "base/services/walletOrder.service";
 import { reverseAutomaticCoachCredit } from "base/services/coachWallet.service";
 
@@ -109,6 +110,7 @@ export async function deleteOrderCascade(
   const _id = order._id;
   await reverseAutomaticCoachCredit(order, session);
   await refundOrderWallet(order, 0, session);
+  if (order.fulfillmentStatus !== "CANCELED") await adjustDiscountUses(order, -1, session);
 
   // پرداخت‌ها از *دو* طرف پیدا می‌شوند: هم Payment.order و هم order.payments.
   // این دو در داده‌ی واقعی می‌توانند واگرا باشند (روت‌های قدیمی فقط یکی را
@@ -163,6 +165,7 @@ export async function deleteOrderCascade(
 
   return {
     trackingCode: order.trackingCode || null,
+    discountRules: order.discountRules || [],
     payments: payments.deletedCount || 0,
     installments: installments.deletedCount || 0,
     reviewCredits: reviewCredits.deletedCount || 0,

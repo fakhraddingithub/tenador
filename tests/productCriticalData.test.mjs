@@ -25,7 +25,7 @@ function priceHarness() {
     mongoose: { default: { Types: { ObjectId: class { constructor(value) { this.value = value; } } } } },
     '@/lib/Exchangerate': { eurToToman },
     'base/utils/discountWindow': { discountWindowFilter: () => ({}) },
-    'base/utils/discountMatch': { ruleBrandFilterPasses: () => true },
+    'base/utils/discountMatch': { ruleBrandFilterPasses: () => true, ruleConditionsPass: () => true },
     'base/models/FlashSale': { default: { findOne: () => ({ lean: () => { calls.push('flash'); return flash.promise; } }) } },
     'base/models/DiscountRule': { default: { find: query => {
       calls.push(query);

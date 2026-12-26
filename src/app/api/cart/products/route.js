@@ -5,17 +5,8 @@ import { verifyToken } from "base/utils/auth";
 import Product from "base/models/Product";
 import Variant from "base/models/Variant";
 import UsedProduct from "base/models/UsedProduct";
-import {
-  getRate,
-  computeProductPrice,
-  buildFlowAddonResolver,
-  loadQuantityDiscountMap,
-  quantityTierFor,
-  quantityDiscountPerUnit,
-} from "base/services/priceEngine";
-import { eurToToman } from "@/lib/Exchangerate";
+import { computeCartPrice } from "base/services/priceEngine";
 import { PUBLIC_VARIANT_ATTRIBUTES } from "@/lib/publicProductFields";
-import { calculateDiscount } from "base/utils/discountCalculator";
 import {
   buildLabelMap,
   variantAttributeImages,
@@ -43,7 +34,6 @@ export async function POST(request) {
     }
     
     const user = await getUserFromToken();
-    const rate = await getRate();
     
     // ۱. تفکیک آی‌دی‌ها
     const productIds = items
@@ -88,202 +78,93 @@ export async function POST(request) {
     const variantMap = new Map(variants.map((v) => [v._id.toString(), v]));
     const usedProductMap = new Map(usedProducts.map((up) => [up._id.toString(), up]));
 
-    // تخفیف‌های تعدادی فعال (یک‌بار batch)
-    // ⚠️ باید آبجکت‌های محصول پاس داده شوند (نه فقط idها)؛ این تابع برای تطبیقِ
-    // برند/دسته/سری به p.brand/p.category/p.serie نیاز دارد و در غیر این صورت
-    // روی p._id کرش می‌کند و کل سبد را خالی نشان می‌دهد.
-    const quantityDiscountMap = await loadQuantityDiscountMap(products);
-
-    // ───── فرایند سفارش: resolver افزوده‌ی قیمت (واکشی batch محصولات/واریانت/فرایندها) ─────
-    const resolveFlowAddon = await buildFlowAddonResolver(items, productMap, rate);
-
-    // ۳. محاسبه اولیه subtotal تومان (شامل افزوده‌ی فرایند برای آستانه‌ی تخفیف)
-    let subtotalToman = 0;
-    for (const ci of items) {
-      if (ci.itemType === "used_product") {
-        const up = usedProductMap.get(ci.usedProductId);
-        if (!up) continue;
-        subtotalToman += eurToToman(up.price || 0, rate) * (ci.quantity || 1);
-      } else {
-        const p = productMap.get(ci.productId);
-        if (!p) continue;
-        const v = ci.variantId ? variantMap.get(ci.variantId) : null;
-        // قیمت ۰ یا خالی واریانت → قیمت پایه محصول (پشتیبانی از داده‌های قدیمی)
-        const eurPrice = v?.price || p.basePrice || 0;
-        const { addonToman } = resolveFlowAddon(ci);
-        subtotalToman += (eurToToman(eurPrice, rate) + addonToman) * (ci.quantity || 1);
-      }
-    }
-
-    let grandTotalToman = 0;
-    let grandDiscountToman = 0;
+    // ۳. قیمت از همان تابعی می‌آید که checkout با آن سفارش را ثبت می‌کند؛ محاسبه‌ی جدا
+    // در اینجا یعنی سبد مبلغی نشان دهد که هنگامِ ثبت عوض می‌شود.
+    const validCartItems = items
+      .filter((ci) => ci.itemType === "used_product" ? usedProductMap.has(ci.usedProductId) : productMap.has(ci.productId))
+      .map((ci) => ({ ...ci, quantity: Math.max(1, Math.floor(ci.quantity || 1)) }));
+    const priced = await computeCartPrice(validCartItems, user);
 
     // ۴. غنی‌سازی نهایی داده‌های سبد خرید
-    const enrichedItems = await Promise.all(
-      items.map(async (ci) => {
-        let p = null;
-        let v = null;
-        let up = null;
-        let eurPrice = 0;
+    const enrichedItems = validCartItems.map((ci, index) => {
+      const price = priced.items[index];
+      const up = ci.itemType === "used_product" ? usedProductMap.get(ci.usedProductId) : null;
+      const p = up ? up.baseProduct : productMap.get(ci.productId);
+      const v = !up && ci.variantId ? variantMap.get(ci.variantId) : null;
+      const flowSelectionsEnriched = price.flowSelections || [];
 
-        if (ci.itemType === "used_product") {
-          up = usedProductMap.get(ci.usedProductId);
-          if (!up) return null;
-          p = up.baseProduct; 
-          eurPrice = up.price || 0;
-        } else {
-          p = productMap.get(ci.productId);
-          if (!p) return null;
-          v = ci.variantId ? variantMap.get(ci.variantId) : null;
-          // قیمت ۰ یا خالی واریانت → قیمت پایه محصول (پشتیبانی از داده‌های قدیمی)
-          eurPrice = v?.price || p.basePrice || 0;
-        }
+      let inStock = false;
 
-        const qty = Math.max(1, Math.floor(ci.quantity || 1));
-        const basePriceToman = eurToToman(eurPrice, rate);
+      if (ci.itemType === "used_product" && up) {
+        // کالای دست دوم تک‌نسخه است و فقط در صورت available بودن قابل سفارش است
+        inStock = up.status === "available";
+      } else if (p) {
+        // موجودیِ عددی نداریم؛ فقط وضعیتِ «ناموجود»ِ خودِ محصول یا محصولِ انتخاب‌شده در فرایند
+        inStock = !p.outOfStock && !flowSelectionsEnriched.some((sel) => sel.outOfStock);
+      }
 
-        let unitFinalPrice = basePriceToman;
-        let unitDiscount = 0;
-        let appliedRules = [];
+      return {
+        productId: p?._id?.toString() ?? null,
+        variantId: v?._id?.toString() ?? null,
+        usedProductId: up?._id?.toString() ?? null,
+        itemType: ci.itemType,
+        quantity: price.quantity,
 
-        // افزوده‌ی فرایند سفارش (خدمات + محصولات انتخاب‌شده) — معتبرسازی‌شده در سرور
-        const { addonToman: flowAddonToman, enriched: flowSelectionsEnriched } =
-          ci.itemType !== "used_product"
-            ? resolveFlowAddon(ci)
-            : { addonToman: 0, enriched: [] };
+        // اصلاح نام و تصویر محصول بر اساس دست دوم یا نو بودن کالا
+        product: p ? {
+          _id: p._id.toString(),
+          href: up
+            ? `/second-hand/${up.slug || up._id}`
+            : `/products/${p.slug}`,
+          name: up ? up.name : p.name, // اگر دست دوم بود نام خود دست دوم، در غیر این صورت نام اصلی
+          // برای دست دوم اولین تصویر گالری خودش نمایش داده می‌شود نه تصویر محصول پایه
+          mainImage: up ? (up.images?.[0] || p.mainImage) : p.mainImage,
+          sku: p.sku,
+          brand: p.brand?.name ?? null,
+        } : null,
 
-        if (ci.itemType !== "used_product" && p) {
-          const priceResult = await computeProductPrice(p, rate, user, subtotalToman);
-          unitFinalPrice = priceResult.finalPriceToman;
-          unitDiscount = priceResult.discountAmount;
-          appliedRules = priceResult.appliedRules;
+        variant: v ? {
+          _id: v._id,
+          sku: v.sku,
+          attributes: v.attributes instanceof Map ? Object.fromEntries(v.attributes) : v.attributes || {},
+          images: v.images || [],
+          // تصویرِ نماینده‌ی هر ویژگیِ تصویری (برای نمایش thumbnail در سبد) — Change 4
+          attributeImages: variantAttributeImages(v, p),
+          // مقادیرِ واحدهای هر ویژگیِ چندواحدی (برای نمایش در سبد/سفارش) — Change 3
+          attributeUnits: variantAttributeUnits(v, p),
+          // نام داخلی ویژگی (مثلاً size) نباید در رابط فارسی نمایش داده شود.
+          attributeLabels: buildLabelMap(p?.category?.variantAttributes),
+        } : null,
 
-          if (v?.price) {
-            const variantBase = eurToToman(v.price, rate);
-            const productDiscount = Math.floor(variantBase * (priceResult.discountPercent / 100));
+        usedProduct: up ? {
+          _id: up._id,
+          name: up.name,
+          overallScore: up.overallScore,
+          healthScores: up.healthScores,
+          images: up.images || [],
+          status: up.status,
+        } : null,
 
-            const { discountAmount: variantDiscount } = await calculateDiscount({
-              product: {
-                _id: p._id,
-                category: p.category?._id ?? p.category,
-                brand: p.brand?._id ?? p.brand,
-                serie: p.serie?._id ?? p.serie ?? null,
-                variantId: v._id,
-                basePrice: eurPrice,
-              },
-              user,
-              cartTotal: subtotalToman,
-            });
+        inStock,
 
-            unitDiscount = Math.min(
-              Math.max(productDiscount, eurToToman(variantDiscount, rate)),
-              variantBase,
-            );
-            unitFinalPrice = variantBase - unitDiscount;
-          }
+        basePriceToman: price.basePriceToman,
+        unitPriceToman: price.unitFinalPrice,
+        discountToman: price.unitDiscount,
+        itemFinalToman: price.lineTotalToman,
+        appliedRules: price.appliedRules,
+        hasDiscount: price.unitDiscount > 0,
 
-          // تخفیف تعدادی — روی قیمت واحدِ پس از سایر تخفیف‌ها (قبل از افزوده‌ی فرایند)
-          const qd = quantityDiscountMap.get(ci.productId);
-          const tier = quantityTierFor(qd, qty);
-          const qtyDiscountPerUnit = quantityDiscountPerUnit(tier, unitFinalPrice);
-          if (qtyDiscountPerUnit > 0) {
-            unitFinalPrice -= qtyDiscountPerUnit;
-            unitDiscount += qtyDiscountPerUnit;
-            appliedRules = [
-              ...appliedRules,
-              {
-                id: qd._id.toString(),
-                type: "quantity",
-                title: qd.title || `تخفیف تعدادی (${tier.minQty}+ عدد)`,
-              },
-            ];
-          }
-        }
-
-        // افزوده‌ی فرایند روی قیمت واحدِ نهایی اعمال می‌شود (مشمول تخفیف نمی‌شود)
-        unitFinalPrice += flowAddonToman;
-
-        const lineTotalToman = unitFinalPrice * qty;
-        const lineDiscountToman = unitDiscount * qty;
-
-        grandTotalToman += lineTotalToman;
-        grandDiscountToman += lineDiscountToman;
-
-        let inStock = false;
-
-        if (ci.itemType === "used_product" && up) {
-          // کالای دست دوم تک‌نسخه است و فقط در صورت available بودن قابل سفارش است
-          inStock = up.status === "available";
-        } else if (p) {
-          // موجودیِ عددی نداریم؛ فقط وضعیتِ «ناموجود»ِ خودِ محصول یا محصولِ انتخاب‌شده در فرایند
-          inStock = !p.outOfStock && !flowSelectionsEnriched.some((sel) => sel.outOfStock);
-        }
-
-        return {
-          productId: p?._id?.toString() ?? null,
-          variantId: v?._id?.toString() ?? null,
-          usedProductId: up?._id?.toString() ?? null,
-          itemType: ci.itemType,
-          quantity: qty,
-
-          // اصلاح نام و تصویر محصول بر اساس دست دوم یا نو بودن کالا
-          product: p ? {
-            _id: p._id.toString(),
-            href: up
-              ? `/second-hand/${up.slug || up._id}`
-              : `/products/${p.slug}`,
-            name: up ? up.name : p.name, // اگر دست دوم بود نام خود دست دوم، در غیر این صورت نام اصلی
-            // برای دست دوم اولین تصویر گالری خودش نمایش داده می‌شود نه تصویر محصول پایه
-            mainImage: up ? (up.images?.[0] || p.mainImage) : p.mainImage,
-            sku: p.sku,
-            brand: p.brand?.name ?? null,
-          } : null,
-
-          variant: v ? {
-            _id: v._id,
-            sku: v.sku,
-            attributes: v.attributes instanceof Map ? Object.fromEntries(v.attributes) : v.attributes || {},
-            images: v.images || [],
-            // تصویرِ نماینده‌ی هر ویژگیِ تصویری (برای نمایش thumbnail در سبد) — Change 4
-            attributeImages: variantAttributeImages(v, p),
-            // مقادیرِ واحدهای هر ویژگیِ چندواحدی (برای نمایش در سبد/سفارش) — Change 3
-            attributeUnits: variantAttributeUnits(v, p),
-            // نام داخلی ویژگی (مثلاً size) نباید در رابط فارسی نمایش داده شود.
-            attributeLabels: buildLabelMap(p?.category?.variantAttributes),
-          } : null,
-
-          usedProduct: up ? {
-            _id: up._id,
-            name: up.name,
-            overallScore: up.overallScore,
-            healthScores: up.healthScores,
-            images: up.images || [],
-            status: up.status,
-          } : null,
-
-          inStock,
-
-          basePriceToman,
-          unitPriceToman: unitFinalPrice,
-          discountToman: unitDiscount,
-          itemFinalToman: lineTotalToman,
-          appliedRules,
-          hasDiscount: unitDiscount > 0,
-
-          // فرایند سفارش
-          flowSelections: flowSelectionsEnriched,
-          flowAddonToman,
-        };
-      }),
-    );
-
-    const validItems = enrichedItems.filter(Boolean);
+        // فرایند سفارش
+        flowSelections: flowSelectionsEnriched,
+        flowAddonToman: price.flowAddonToman || 0,
+      };
+    });
 
     return NextResponse.json({
-      items: validItems,
-      grandTotalToman, 
-      grandDiscountToman,
-      rate,
+      items: enrichedItems,
+      grandTotalToman: priced.finalTotalToman,
+      grandDiscountToman: priced.discountToman,
+      rate: priced.rate,
     });
   } catch (error) {
     console.error("خطا در دریافت محصولات سبد خرید:", error);

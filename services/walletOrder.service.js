@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import "base/models/registerModels";
 import { consumeCoachCoupon, grantAutomaticCoachCredit, reverseAutomaticCoachCredit } from "base/services/coachWallet.service";
+import { adjustDiscountUses, claimDiscountUses } from "base/services/discountUsage.service";
 import Order from "base/models/Order";
 import User from "base/models/User";
 import Payment from "base/models/Payment";
@@ -63,6 +64,7 @@ export async function createWalletOrder({ identity, draft, amount, bankImages = 
     if (debit.modifiedCount !== 1) throw walletError("موجودی کیف پول کافی نیست یا حساب غیرفعال است؛ موجودی را دوباره بررسی کنید");
     } else if (!await User.exists({ _id: draft.user, isBanned: { $ne: true } }).session(session)) { throw walletError("حساب کاربری غیرفعال است", 403); }
     await order.save({ session });
+    await claimDiscountUses(order, session);
     await consumeCoachCoupon(order, session);
     const usedIds = new Set(order.items.filter((i) => i.itemType === "used_product").map((i) => String(i.usedProduct)));
     // کالای دست دومی که در انبار رزرو شده به هیچ سفارشی اختصاص نمی‌یابد (تراکنش برمی‌گردد)
@@ -146,11 +148,14 @@ export async function updateOrderWithWallet(orderId, update, beforeUpdate) {
     if (beforeUpdate) await beforeUpdate(order);
     const hadWallet = order.walletPaid > 0;
     const wasPaid = order.paymentStatus === "PAID";
+    const wasCanceled = order.fulfillmentStatus === "CANCELED";
     if (update.fulfillmentStatus === "CANCELED") {
       await reverseAutomaticCoachCredit(order, session);
       await refundOrderWallet(order, 0, session);
     }
     Object.assign(order, update);
+    const canceled = order.fulfillmentStatus === "CANCELED";
+    if (canceled !== wasCanceled) await adjustDiscountUses(order, canceled ? -1 : 1, session);
     if (hadWallet) {
       const paid = await Payment.find({ order: order._id, status: "PAID" }).session(session).lean();
       const total = paid.reduce((sum, p) => sum + p.amount, 0);

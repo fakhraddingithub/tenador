@@ -58,7 +58,7 @@ const { normalizeDiscountRule } = await import("../src/lib/discountRuleInput.js"
 let server;
 before(async () => {
   server = await MongoMemoryServer.create();
-  await mongoose.connect(server.getUri(), { dbName: "discount-selection-test" });
+  await mongoose.connect(server.getUri(), { dbName: "discount-selection-test", autoIndex: false });
 });
 after(async () => {
   await mongoose.disconnect();

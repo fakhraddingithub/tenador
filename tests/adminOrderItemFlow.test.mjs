@@ -80,6 +80,7 @@ before(async () => {
   deps["base/services/orderTrackingMutation"] = await load("../services/orderTrackingMutation.js", deps);
   deps["base/services/orderRecalc"] = await load("../services/orderRecalc.js", deps);
   deps["base/services/orderEurRecalc"] = eur;
+  deps["base/services/discountUsage.service"] = await load("../services/discountUsage.service.js", deps);
   const engine = await load("../services/priceEngine.js", deps);
   deps["base/services/priceEngine"] = { computeCartPrice: (...args) => pricingFailure ? Promise.resolve({ flowConfigErrors: ["پیکربندی تغییر کرده است"] }) : engine.computeCartPrice(...args) };
   route = await load("../src/app/api/admin/orders/[orderId]/items/route.js", deps);

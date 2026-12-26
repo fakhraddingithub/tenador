@@ -25,13 +25,15 @@ export default function DiscountRuleCard({ rule, onDelete, onToggle }) {
   const canDelete = can("discounts.delete");
   const percent = rule.discount?.kind === "percent";
   const { minCartValue, onlyFirstOrders } = rule.conditions || {};
+  const status = statusOf(rule);
+  const full = rule.usageLimit != null && (rule.usedCount || 0) >= rule.usageLimit;
 
   return (
     <DiscountRow
       value={percent ? `${fa(rule.discount.value)}٪` : fa(rule.discount?.value)}
       unit={percent ? "تخفیف" : "یورو تخفیف"}
       title={rule.title}
-      status={statusOf(rule)}
+      status={full && status === "live" ? "full" : status}
       tags={<Tag>{DISCOUNT_TYPE_LABELS[rule.type] || rule.type}</Tag>}
       meta={[
         scopeOf(rule),

@@ -93,6 +93,7 @@ before(async () => {
   for (const [name, model] of Object.entries(mongoose.models)) deps[`base/models/${name}`] = { default: model };
   deps["base/services/adminOrderItemFlow"] = await load("../services/adminOrderItemFlow.js", deps);
   deps["base/services/priceEngine"] = await load("../services/priceEngine.js", deps);
+  deps["base/services/discountUsage.service"] = await load("../services/discountUsage.service.js", deps);
   const service = await load("../services/placeOrder.js", deps);
   placeOrder = service.placeOrder;
   deps["base/services/placeOrder"] = service;

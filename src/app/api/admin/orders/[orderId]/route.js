@@ -22,6 +22,7 @@ import { revalidateContent } from "@/lib/revalidate";
 import { markOrderUsedProductsSold } from "@/lib/usedProductOrderStatus";
 import { deleteOrderPermanently } from "base/services/orderDeletion";
 import { updateOrderWithWallet } from "base/services/walletOrder.service";
+import { refreshLimitedDiscountPrices } from "base/services/discountUsage.service";
 
 // فقط برای ثبت شدن مدل‌ها در Mongoose / جلوگیری از MissingSchemaError
 import "base/models/Payment";
@@ -277,7 +278,9 @@ export async function PATCH(req, { params }) {
       }
       revalidateContent(["orders"]);
     } else {
-      await updateOrderWithWallet(orderId, update);
+      const updated = await updateOrderWithWallet(orderId, update);
+      // لغو یا بازگرداندنِ سفارش ظرفیتِ تخفیف را عوض می‌کند
+      if (fulfillmentStatus) await refreshLimitedDiscountPrices(updated?.discountRules);
     }
     const order = await Order.findById(orderId)
       .populate({
@@ -393,6 +396,7 @@ export async function DELETE(req, { params }) {
     }
 
     console.info("[admin/orders/:id DELETE]", orderId, summary);
+    await refreshLimitedDiscountPrices(summary.discountRules);
 
     return NextResponse.json(
       { message: "سفارش و همه‌ی پرداخت‌های آن برای همیشه حذف شد", summary },

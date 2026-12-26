@@ -250,6 +250,10 @@ const OrderSchema = new mongoose.Schema(
       isManual: { type: Boolean, default: false },
     },
 
+    // قوانینِ تخفیفی که روی این سفارش نشسته‌اند؛ هر کدام یک «استفاده» از سقفِ قانون است
+    // (services/discountUsage.service.js). سفارش‌های قدیمی این فیلد را ندارند.
+    discountRules: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: "DiscountRule" }], default: undefined },
+
     paymentMethod: {
       type: String,
       enum: ["ONLINE", "BANK_RECEIPT", "INSTALLMENT", "WALLET"],

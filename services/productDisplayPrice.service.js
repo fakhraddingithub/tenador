@@ -10,7 +10,7 @@ export async function getProductDisplayPrice(product, rate, user = null) {
   await connectToDB();
   // قیمت پایه محصول
   const [priceResult, qdMap] = await Promise.all([
-    computeProductPrice(product, rate, user),
+    computeProductPrice(product, rate, user, 0, { variants: product.variants || [] }),
     loadQuantityDiscountMap([product]),
   ]);
 
@@ -19,6 +19,11 @@ export async function getProductDisplayPrice(product, rate, user = null) {
   if (product.variants?.length) {
     const rawVariants = product.variants;
     variants = rawVariants.map((v) => {
+      const own = priceResult.variantPrices?.[String(v._id)];
+      if (own) {
+        const { appliedRules, ...prices } = own;
+        return { _id: v._id, sku: v.sku, attributes: v.attributes || [], ...prices };
+      }
       // قیمت ۰ یا خالی واریانت → قیمت پایه محصول (پشتیبانی از داده‌های قدیمی)
       const variantBaseToman = eurToToman(v.price || product.basePrice || 0, rate);
       const unitDiscount = Math.min(

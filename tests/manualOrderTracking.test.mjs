@@ -67,6 +67,7 @@ before(async () => {
     "base/models/Variant": { default: mongoose.models.Variant },
     "base/models/UsedProduct": { default: mongoose.models.UsedProduct },
     "base/models/User": { default: {} },
+    "base/services/discountUsage.service": { claimDiscountUses() {}, discountRuleIdsOf: () => [], refreshLimitedDiscountPrices() {} },
     "base/services/priceEngine": { computeCartPrice: async () => { throw new Error("not used"); } },
     "base/services/orderRecalc": { recalcAndApply: async () => {} },
     "base/services/orderEurRecalc": { applyOrderEurTotal() {} },

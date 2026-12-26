@@ -44,6 +44,7 @@ import Payment from "base/models/Payment";
 import Installment from "base/models/Installment";
 import User from "base/models/User";
 import { computeCartPrice } from "base/services/priceEngine";
+import { claimDiscountUses, discountRuleIdsOf, refreshLimitedDiscountPrices } from "base/services/discountUsage.service";
 import {
   notifyNewOrder,
   notifyCoachStudentOrder,
@@ -486,6 +487,7 @@ export async function placeOrder(user, body, { admin = false } = {}) {
       discountAmount: priceResult.discountToman,
       couponDiscount: priceResult.couponDiscountToman,
       totalPrice: orderTotal,
+      discountRules: discountRuleIdsOf(priceResult.items),
       coupon: priceResult.coupon
         ? { code: priceResult.coupon.code, _id: priceResult.coupon._id, createdByCoach: priceResult.coupon.createdByCoach, coachName: priceResult.coupon.coachName }
         : { code: null, _id: null },
@@ -566,6 +568,8 @@ export async function placeOrder(user, body, { admin = false } = {}) {
           await order.save();
         }
         await reserveUsedProducts(order);
+        // آخرین قدم: اگر ظرفیتِ تخفیف پر شده باشد پاک‌سازیِ پایین سفارش را برمی‌گرداند
+        await claimDiscountUses(order);
       } catch (err) {
         // جبران: سفارش بدون پرداخت نباید باقی بماند
         try {
@@ -581,6 +585,8 @@ export async function placeOrder(user, body, { admin = false } = {}) {
     }
 
     // ═══ ۴. اقدامات پس از ثبت (خطاها روند را متوقف نمی‌کنند) ═══
+
+    await refreshLimitedDiscountPrices(order.discountRules);
 
     // اختصاص خودکار tracking انبار به محصولات دست دوم
     try {

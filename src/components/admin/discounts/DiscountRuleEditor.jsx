@@ -414,11 +414,11 @@ export default function DiscountRuleEditor({ ruleId = null }) {
                 <Section title="شرایط">
                   <div className="grid gap-3 sm:grid-cols-3">
                     {form.type !== "cartValue" && (
-                      <Field label="حداقل سبد خرید (تومان)" error={errors.conditions}>
+                      <Field label="حداقل سبد خرید (تومان)" error={errors.conditions} hint="تخفیف در سبد خرید دیده می‌شود، نه در صفحه‌ی محصول">
                         <AdminInput type="number" min={0} value={conditions.minCartValue} onChange={(e) => setConditions({ minCartValue: e.target.value })} className={inputClass} placeholder="بدون حداقل" />
                       </Field>
                     )}
-                    <Field label="حداکثر استفاده کل" error={errors.usageLimit}>
+                    <Field label="حداکثر استفاده کل" error={errors.usageLimit} hint="هر سفارش یک استفاده است">
                       <AdminInput type="number" min={1} value={form.usageLimit} onChange={(e) => set({ usageLimit: e.target.value }, "usageLimit")} className={inputClass} placeholder="بدون محدودیت" />
                     </Field>
                     <Field label="اولویت" error={errors.priority} hint="عدد کمتر، زودتر اعمال می‌شود">
@@ -427,7 +427,7 @@ export default function DiscountRuleEditor({ ruleId = null }) {
                   </div>
                   <div className="be-well space-y-4 p-4">
                     <Toggle checked={form.combinable} onChange={(combinable) => set({ combinable })} label="قابل ترکیب با تخفیف‌های دیگر" hint="خاموش: اگر تخفیف دیگری با اولویت بالاتر باشد، این یکی اعمال نمی‌شود" />
-                    <Toggle checked={conditions.onlyFirstOrders} onChange={(onlyFirstOrders) => setConditions({ onlyFirstOrders })} label="فقط اولین سفارش" />
+                    <Toggle checked={conditions.onlyFirstOrders} onChange={(onlyFirstOrders) => setConditions({ onlyFirstOrders })} label="فقط اولین سفارش" hint="برای کاربر واردشده‌ای که سفارش دیگری (جز لغوشده) ندارد" />
                   </div>
                 </Section>
 

@@ -32,3 +32,17 @@ export function ruleBrandFilterPasses(rule, brandId) {
 
   return targetBrands.some((b) => b?.toString() === bid);
 }
+
+/**
+ * شرط‌های خودِ قانون که به محصول ربطی ندارند: «حداکثر استفاده کل» و «حداقل سبد خرید».
+ * جایی که سبدی در کار نیست (صفحه‌ی محصول، لیست‌ها) cartValueToman صفر است، پس قانونِ
+ * حداقل‌سبددار فقط در سبد و ثبتِ سفارش اعمال می‌شود. «فقط اولین سفارش» کوئری می‌خواهد و
+ * در priceEngine بررسی می‌شود.
+ *
+ * @param {Array} heldRules قوانینی که همین سفارش قبلاً استفاده‌شان را ثبت کرده؛ سقف جلویشان را نمی‌گیرد
+ */
+export function ruleConditionsPass(rule, { cartValueToman = 0, heldRules = [] } = {}) {
+  if ((rule.conditions?.minCartValue || 0) > cartValueToman) return false;
+  if (rule.usageLimit == null || (rule.usedCount || 0) < rule.usageLimit) return true;
+  return heldRules.some((id) => String(id) === String(rule._id));
+}

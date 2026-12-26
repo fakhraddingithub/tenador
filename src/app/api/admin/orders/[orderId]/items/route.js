@@ -34,6 +34,7 @@ import Product from "base/models/Product";
 import Variant from "base/models/Variant";
 import UsedProduct from "base/models/UsedProduct";
 import { computeCartPrice } from "base/services/priceEngine";
+import { claimDiscountUses, discountRuleIdsOf, refreshLimitedDiscountPrices } from "base/services/discountUsage.service";
 import { recalcAndApply } from "base/services/orderRecalc";
 import { applyOrderEurTotal } from "base/services/orderEurRecalc";
 import { buildVariantSnapshot } from "@/lib/variantImages";
@@ -111,7 +112,7 @@ export async function POST(req, { params }) {
 
     // خواندنِ اولیه فقط برای گرفتنِ کاربرِ سفارش (قیمت‌گذاری سنگین است و نباید داخل
     // تراکنش اجرا شود). سندِ نهایی دوباره داخل تراکنش و تازه خوانده می‌شود.
-    const orderForUser = await Order.findById(orderId).select("user").lean();
+    const orderForUser = await Order.findById(orderId).select("user subtotalPrice discountRules").lean();
     if (!orderForUser) {
       return NextResponse.json({ message: "سفارش یافت نشد" }, { status: 404 });
     }
@@ -130,7 +131,8 @@ export async function POST(req, { params }) {
       priceResult = await computeCartPrice(
         [{ productId: String(productId), variantId: variantId ? String(variantId) : null, quantity: qty, itemType: "product", flowSelections: validatedSelections }],
         userCtx,
-        null // بدون اعمال مجددِ کوپن روی آیتمِ افزوده‌شده
+        null, // بدون اعمال مجددِ کوپن روی آیتمِ افزوده‌شده
+        orderForUser // شرط‌های تخفیف با خودِ این سفارش سنجیده می‌شوند، نه با یک سبدِ تک‌قلمی
       );
     } catch (err) {
       return NextResponse.json({ message: err.message || "خطا در محاسبه قیمت آیتم" }, { status: 400 });
@@ -178,6 +180,10 @@ export async function POST(req, { params }) {
         variantSnapshot,
       });
 
+      const held = (order.discountRules || []).map(String);
+      const newRules = discountRuleIdsOf([priced]).filter((id) => !held.includes(id));
+      if (newRules.length) order.discountRules = [...held, ...newRules];
+
       order.reviewedBy = new mongoose.Types.ObjectId(admin.userId);
       order.reviewedAt = new Date();
       await recalcAndApply(order, session);
@@ -185,9 +191,11 @@ export async function POST(req, { params }) {
       // باشد؛ در غیر این صورت (سفارش‌های قدیمی) هیچ فیلد یورویی لمس نمی‌شود.
       applyOrderEurTotal(order);
       await order.save({ session });
+      if (order.fulfillmentStatus !== "CANCELED") await claimDiscountUses(order, session, newRules);
 
       await session.commitTransaction();
       session.endSession();
+      await refreshLimitedDiscountPrices(newRules);
 
       return NextResponse.json(
         { message: "آیتم به سفارش افزوده شد", totalPrice: order.totalPrice, paymentStatus: order.paymentStatus },

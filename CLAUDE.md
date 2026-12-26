@@ -142,10 +142,30 @@ without include/exclude) and sees every matched product as a card. Stored as `pr
 - A selection may follow another discount («بر اساس قانون تخفیف»), but not itself and not a rule that follows another.
 - `undefined ≠ null` in PATCH: an unsent field is untouched, `{ active }` alone is a valid edit.
 - **`discount.kind: "amount"` is in EUR** (the engine converts it), `maxAmount` is in Toman.
+
+**Conditions.** `ruleConditionsPass` (`utils/discountMatch.js`) checks the usage limit and the minimum cart for every rule type;
+"first order only" needs a query and is checked in `loadActiveRules`.
+
+| condition | where it applies |
+|---|---|
+| `usageLimit` | everywhere; a full rule is skipped and the next one takes its place |
+| `conditions.minCartValue` | cart and checkout only (there is no cart on a product page or a list) |
+| `conditions.onlyFirstOrders` | product page, cart and checkout of a signed-in user with no other non-canceled order; never in the cached lists or for a guest |
+| type `variant` | product page (`variants[]`), cart and checkout. A variant with its own rule is priced on its own base; every other variant still takes the product's `discountPercent` |
+
+- **`/api/cart/products` prices through `computeCartPrice`**, the function checkout uses. It had its own calculation, so the cart
+  could show a price the order did not get. Never price a cart anywhere else.
+- **One order is one use of a rule**, whatever its quantity. `order.discountRules` holds the ids and
+  `services/discountUsage.service.js` moves `usedCount`: `claimDiscountUses` when an order is placed (atomic, after the order is
+  written; a full rule or a second "first order" is a 409 that leaves nothing behind), `adjustDiscountUses` on cancel, restore and
+  delete. Orders older than this field count for nothing.
+- A line an admin adds to an existing order is judged against that order (`computeCartPrice(…, order)`), not as a one-line cart.
+- `conditions.maxUsagePerUser` is stored but has no form field and is not applied.
 - `EventForm`'s preview endpoint is shared, so it accepts `collections.view` or `discounts.view`.
 
 ```bash
 npm run test:discount-selection
+npm run test:discount-conditions   # limits, first order, min cart, variant: list → cart → order → cancel, real replica set
 ```
 
 ### Variant identity
