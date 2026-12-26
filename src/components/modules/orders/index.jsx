@@ -10,7 +10,6 @@ import {
 import { MdOutlinePayment } from 'react-icons/md'
 import { useState, useEffect } from 'react'
 import { toast } from 'react-toastify'
-import Swal from 'sweetalert2'
 import OrderFlowSelectionsView from '@/components/order/OrderFlowSelectionsView'
 import DeliveryStatus from '@/components/order/DeliveryStatus'
 import VariantSummary from '@/components/order/VariantSummary'
@@ -409,37 +408,6 @@ const OrdersModule = () => {
     fetchReviewed()
   }, [])
 
-  const handleDelete = async (orderId, trackingCode) => {
-    const result = await Swal.fire({
-      title:    'حذف سفارش؟',
-      html:     `<p style="font-family:Vazirmatn,sans-serif;direction:rtl;font-size:14px;color:#555;">سفارش <strong style="color:#aa4725">${trackingCode}</strong> حذف شود؟<br>این عمل قابل بازگشت نیست.</p>`,
-      icon:     'warning',
-      showCancelButton: true,
-      confirmButtonText:  'بله، حذف شود',
-      cancelButtonText:   'انصراف',
-      confirmButtonColor: '#aa4725',
-      cancelButtonColor:  '#6b7280',
-      reverseButtons: true,
-    })
-    if (!result.isConfirmed) return
-
-    try {
-      const res = await fetch(`/api/orders/${trackingCode}`, {
-        method:      'DELETE',
-        credentials: 'include',
-      })
-      if (res.ok) {
-        setOrders((prev) => prev.filter((o) => o._id !== orderId))
-        toast.success('سفارش با موفقیت حذف شد')
-      } else {
-        const data = await res.json()
-        toast.error(data.message ?? 'خطا در حذف سفارش')
-      }
-    } catch {
-      toast.error('خطا در اتصال')
-    }
-  }
-
   const filtered = activeFilter === 'ALL'
     ? orders
     : orders.filter((o) => o.paymentStatus === activeFilter)
@@ -565,7 +533,6 @@ const OrdersModule = () => {
                 showEUR={showEUR}
                 isStore={role === 'store'}
                 reviewedIds={reviewedIds}
-                onDelete={handleDelete}
                 onViewDetail={setDetailOrder}
                 onReview={(o, p) => setReviewTarget({ order: o, product: p })}
               />

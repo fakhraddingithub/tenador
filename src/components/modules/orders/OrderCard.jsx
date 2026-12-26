@@ -1,6 +1,6 @@
 'use client'
 
-import { FaReceipt, FaStar, FaTrash, FaChevronDown } from 'react-icons/fa'
+import { FaReceipt, FaStar, FaChevronDown } from 'react-icons/fa'
 import { FiSettings, FiTag } from 'react-icons/fi'
 import { Badge, Euro, PAYMENT_METHOD, PAYMENT_ROW_STATUS, StatusCounts, formatShortDate, formatToman } from '@/components/order/OrderTables'
 import { Thumbnail } from '@/components/admin/users/UserItems'
@@ -175,7 +175,7 @@ const FACTS = 'grid grid-cols-3 gap-x-3 gap-y-3 bg-gray-50 px-4 py-3'
 const CARD = 'overflow-hidden rounded-[6px] border border-gray-200 bg-white'
 
 /** showEUR: مشتری‌ای که هیچ سفارشِ یورویی ندارد، سه خانه‌ی خالی روی هر کارت نمی‌بیند. */
-export function OrderCard({ order, payments, showEUR, isStore, reviewedIds, onDelete, onViewDetail, onReview }) {
+export function OrderCard({ order, payments, showEUR, isStore, reviewedIds, onViewDetail, onReview }) {
   const eur = orderPayment(order)
   const status = CUSTOMER_STATUS[order.fulfillmentStatus]
   const pay = PAY_STATUS[order.paymentStatus] ?? PAY_STATUS.UNPAID
@@ -207,13 +207,6 @@ export function OrderCard({ order, payments, showEUR, isStore, reviewedIds, onDe
             className={`${BUTTON} border border-gray-200 text-gray-600 hover:border-[#aa4725]/40 hover:text-[#aa4725]`}>
             <FaReceipt size={10} /> جزئیات
           </button>
-          {order.paymentStatus === 'UNPAID' && (
-            <button type="button" aria-label="حذف سفارش" title="حذف سفارش"
-              onClick={() => onDelete(order._id, order.trackingCode)}
-              className={`${BUTTON} w-8 justify-center !px-0 text-gray-400 hover:bg-red-50 hover:text-red-600`}>
-              <FaTrash size={11} />
-            </button>
-          )}
         </div>
       </header>
 

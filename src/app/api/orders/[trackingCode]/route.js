@@ -1,7 +1,7 @@
 /**
  * src/app/api/orders/[trackingCode]/route.js
  *
- * دریافت و حذف سفارش با کد رهگیری — هماهنگ با ساختار نهایی مدل Order
+ * دریافت سفارش با کد رهگیری — هماهنگ با ساختار نهایی مدل Order
  */
 
 import { NextResponse } from "next/server";
@@ -24,7 +24,7 @@ async function getUserFromToken() {
   return verifyToken(token) || null;
 }
 
-// ─── ۱. دریافت اطلاعات سفارش (GET) ───
+// ─── دریافت اطلاعات سفارش (GET) ───
 export async function GET(req, { params }) {
   try {
     await connectToDB();
@@ -96,71 +96,5 @@ export async function GET(req, { params }) {
       { message: "Internal server error" },
       { status: 500 }
     );
-  }
-}
-
-// ─── ۲. لغو و حذف سفارش پرداخت نشده (DELETE) ───
-export async function DELETE(req, { params }) {
-  try {
-    await connectToDB();
-
-    const user = await getUserFromToken();
-    if (!user) {
-      return NextResponse.json({ message: "احراز هویت لازم است" }, { status: 401 });
-    }
-
-    const { trackingCode } = await params;
-
-    if (!trackingCode) {
-      return NextResponse.json(
-        { message: "Tracking code is required" },
-        { status: 400 }
-      );
-    }
-
-    const order = await Order.findOne({ trackingCode });
-
-    if (!order) {
-      return NextResponse.json({ message: "سفارش یافت نشد" }, { status: 404 });
-    }
-
-    // فقط سفارش‌های لغو نشده و پرداخت‌نشده قابل حذف هستند
-    if (order.paymentStatus !== "UNPAID" || order.walletPaid > 0) {
-      return NextResponse.json(
-        { message: "فقط سفارش‌های پرداخت‌نشده قابل حذف هستند" },
-        { status: 400 }
-      );
-    }
-
-    // بررسی مالکیت سفارش قبل از عملیات حذف
-    if (order.user.toString() !== user.userId) {
-      return NextResponse.json({ message: "دسترسی غیرمجاز" }, { status: 403 });
-    }
-
-    // ─── بازگرداندن کالاهای دست دوم به چرخه فروش ───
-    for (const item of order.items ?? []) {
-      try {
-        if (item.itemType === "used_product" && item.usedProduct) {
-          // اگر آیتم دست دوم بود، وضعیت آن را دوباره به چرخه فروش باز می‌گردانیم
-          await UsedProduct.findByIdAndUpdate(item.usedProduct, {
-            status: "available",
-            $unset: { order: "" }, // حذف رفرنس این سفارش از روی کالای دست دوم
-          });
-        }
-      } catch (restoreErr) {
-        console.warn("خطا در بازگرداندن کالای دست دوم:", restoreErr);
-      }
-    }
-
-    // حذف فیزیکی سفارش از دیتابیس
-    await Order.findByIdAndDelete(order._id);
-
-    return NextResponse.json(
-      { message: "سفارش با موفقیت حذف شد و موجودی انبار بازگردانی گردید" },
-      { status: 200 }
-    );
-  } catch (error) {
-    console.error("خطا در حذف سفارش:", error);
-    return NextResponse.json({ message: "خطای داخلی سرور" }, { status: 500 });
   }
 }
