@@ -2,6 +2,7 @@
 
 import { couponDisplayCode } from "@/lib/couponLabel";
 import OrderFlowSelectionsView from "@/components/order/OrderFlowSelectionsView";
+import UndeliveredItemsModal from "./UndeliveredItemsModal";
 import { getUserFullName } from "base/utils/userName";
 
 import { useState, useEffect } from "react";
@@ -597,6 +598,7 @@ export default function AdminOrdersClient() {
   const { page, paymentStatus, fulfillmentStatus, paymentMethod } = query;
   const [showFilters, setShowFilters] = useState(false);
   const [viewOrderId, setViewOrderId] = useState(null);
+  const [showUndelivered, setShowUndelivered] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -675,6 +677,16 @@ export default function AdminOrdersClient() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {can("orderTracking.view") && (
+              <button
+                type="button" onClick={() => setShowUndelivered(true)}
+                className="flex items-center gap-2 bg-white border border-gray-200 text-gray-600
+                  hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] text-xs font-bold px-4 py-2 rounded-xl transition"
+              >
+                <Truck size={13} />
+                اقلام تحویل داده نشده
+              </button>
+            )}
             <button
               onClick={() => setQuery((current) => ({ ...current }))} disabled={loading}
               className="flex items-center gap-2 bg-white border border-gray-200 text-gray-600
@@ -913,6 +925,8 @@ export default function AdminOrdersClient() {
           )}
         </div>
       </div>
+
+      {showUndelivered && <UndeliveredItemsModal onClose={() => setShowUndelivered(false)} />}
 
       {/* Order detail modal */}
       <AnimatePresence>

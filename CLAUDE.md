@@ -696,6 +696,14 @@ from the order's **position** in the sort, so an order whose new status left the
 npm run test:admin-order-list   # list search + prev/next walked against the real list route
 ```
 
+### Undelivered items of all orders
+
+«اقلام تحویل داده نشده» on the orders page (`UndeliveredItemsModal`) lists every undelivered line with its buyer, from
+`GET /api/admin/orders/undelivered-items` (`orders.view` + `orderTracking.view`). It is the user page's table
+(`DeliveryTable`) over the same `attachOrderLines` / `deliveryRows`, so an in-transit unit counts as not delivered.
+`DELIVERED` and `CANCELED` orders are left out (old delivered orders have no barcodes); `WAITING` ones are listed. If the
+warehouse DB fails it answers 503, never an empty list. `npm run test:order-delivery`.
+
 ### Item delivery status in the customer's orders
 
 `GET /api/orders` puts `delivery: { quantity, delivered, inTransit }` on each line and each flow-selected product

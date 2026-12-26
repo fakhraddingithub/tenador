@@ -30,7 +30,7 @@ export function Thumbnail({ line, size = 24 }) {
 
 const filters = [["delivered", "تحویل داده شده"], ["pending", "تحویل داده نشده"]];
 
-export function DeliveryTable({ rows, renderCode }) {
+export function DeliveryTable({ rows, renderCode, renderUser }) {
   return (
     <div className={renderCode ? "max-h-[480px] overflow-auto" : ""}>
       <table className="w-full text-right text-xs">
@@ -39,6 +39,7 @@ export function DeliveryTable({ rows, renderCode }) {
             <th className="p-2">کالا</th>
             <th className="w-16 p-2 text-center">تعداد</th>
             <th className="w-32 p-2">وضعیت</th>
+            {renderUser && <th className="w-40 p-2">کاربر</th>}
             {renderCode && <th className="w-36 p-2">کد سفارش</th>}
           </tr>
         </thead>
@@ -61,6 +62,7 @@ export function DeliveryTable({ rows, renderCode }) {
                   : status === "pending" ? <span className="text-amber-800">تحویل داده نشده</span>
                   : "اطلاعات در دسترس نیست"}
               </td>
+              {renderUser && <td className="p-2 text-gray-700">{renderUser(order)}</td>}
               {renderCode && <td className="p-2 font-mono font-bold text-[var(--color-primary)]">{renderCode(order)}</td>}
             </tr>
           ))}

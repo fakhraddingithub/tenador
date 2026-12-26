@@ -134,6 +134,49 @@ test("every order status of the model has a customer label", async () => {
   assert.match(read("../src/components/modules/orders/index.jsx"), /import \{ FULFILLMENT_STATUS \} from '@\/components\/modules\/payments\/constants'/);
 });
 
+test("undelivered items of all open orders, with their buyer", async (t) => {
+  const { default: Order } = await import("../models/Order.js");
+  const { undeliveredItems } = await import("../services/undeliveredItems.js");
+  const any = () => new mongoose.Schema({}, { strict: false });
+  const User = mongoose.model("User", any());
+  const Product = mongoose.model("Product", any());
+  mongoose.model("UsedProduct", any());
+  await mongoose.connect(mongo.getUri("shop"));
+  t.after(() => mongoose.disconnect());
+
+  const user = await User.create({ name: "علی", lastName: "کریمی", password: "secret" });
+  const product = await Product.create({ name: "راکت" });
+  const place = (trackingCode, fulfillmentStatus, quantity, buyer = user._id) => Order.create({
+    user: buyer, trackingCode, fulfillmentStatus, paymentMethod: "BANK_RECEIPT", subtotalPrice: 1, totalPrice: 1,
+    items: [{ product: product._id, quantity, unitPrice: 1 }],
+  });
+  const partial = await place("1", "PROCESSING", 3);
+  const complete = await place("2", "SENT", 1);
+  await place("3", "DELIVERED", 1); // no barcode, still fully delivered
+  await place("4", "CANCELED", 1);
+  await place("5", "WAITING", 2, new mongoose.Types.ObjectId()); // buyer deleted
+  const scanned = (o, status, n) => ({
+    productRef: product._id, trackingId: `S${n}`, barcode: `S${n}`, currentWarehouse: new mongoose.Types.ObjectId(),
+    tenadorOrderId: String(o._id), orderItemIndex: 0, status,
+  });
+  const conn = await connectWarehouseDB();
+  await getItemTrackingModel(conn).create([
+    scanned(partial, "DELIVERED", 1), scanned(partial, "IN_TRANSIT", 2), scanned(complete, "DELIVERED", 3),
+  ]);
+
+  const rows = await undeliveredItems();
+  assert.deepEqual(rows.map((r) => [r.order.trackingCode, r.line.name, r.quantity, r.order.user?.lastName]), [
+    ["5", "راکت", 2, undefined], ["1", "راکت", 2, "کریمی"],
+  ]);
+  assert.equal(rows[1].order.user.password, undefined);
+
+  // An unreachable warehouse is an error, never an empty list.
+  const find = t.mock.method(getItemTrackingModel(conn), "find", () => { throw new Error("down"); });
+  t.mock.method(console, "error", () => {});
+  assert.equal(await undeliveredItems(), null);
+  find.mock.restore();
+});
+
 // Last: it closes the warehouse connection.
 test("a warehouse failure marks open orders as unknown, not as undelivered", async () => {
   await (await connectWarehouseDB()).close();
