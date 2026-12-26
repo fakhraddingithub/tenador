@@ -10,7 +10,7 @@ import requireAdminPermission from "@/lib/requireAdminPermission";
 // متادیتای ویژگی‌های «قابل فیلتر» (به همراه گزینه‌های موجود) را برای فرمِ کمپین
 // برمی‌گرداند تا ادمین با همان دکمه‌های فروشگاه (شاملِ گریدِ ۱۶ رنگ) محصول انتخاب کند.
 export async function GET() {
-  const { denied } = await requireAdminPermission("collections.view");
+  const { denied } = await requireAdminPermission(["collections.view", "discounts.view"], { mode: "any" });
   if (denied) return denied;
 
   await connectToDB();

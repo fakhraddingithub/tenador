@@ -80,6 +80,9 @@ export const ACCEPTED = {
     "collections.view":
       "POST /admin/events/preview-products یک «خواندن» است که چون فیلترِ حجیم " +
       "می‌گیرد با POST پیاده شده؛ چیزی نمی‌نویسد.",
+    "discounts.view":
+      "همان POST /admin/events/preview-products؛ صفحه‌ی قانونِ تخفیف هم کارتِ محصولاتِ " +
+      "منطبق را از همین «خواندن» می‌گیرد.",
   },
 };
 

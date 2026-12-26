@@ -115,18 +115,20 @@ function toObjectIds(value) {
  * Rule types that aren't product-targetable (variant / userRole / userLevel /
  * cartValue) are ignored here.
  */
+export const DISCOUNT_RULE_PRODUCT_TYPES = ["global", "product", "brand", "category", "serie"];
+
 async function resolveDiscountRuleProducts(ruleIds) {
   const ids = toObjectIds(ruleIds);
   if (!ids.length) return [];
 
   const rules = await DiscountRule.find({ _id: { $in: ids } })
-    .select("type targets")
+    .select("type targets targetBrands")
     .lean();
   if (!rules.length) return [];
 
   const productTargets = [];
   const brandTargets = [];
-  const categoryTargets = [];
+  const categoryFilters = [];
   const serieTargets = [];
   let hasGlobal = false;
 
@@ -135,7 +137,13 @@ async function resolveDiscountRuleProducts(ruleIds) {
     if (r.type === "global") hasGlobal = true;
     else if (r.type === "product") productTargets.push(...targets);
     else if (r.type === "brand") brandTargets.push(...targets);
-    else if (r.type === "category") categoryTargets.push(...targets);
+    else if (r.type === "category") {
+      // Same brand sub-filter the price engine applies (utils/discountMatch).
+      categoryFilters.push({
+        category: { $in: targets },
+        ...(r.targetBrands?.length && { brand: { $in: r.targetBrands } }),
+      });
+    }
     else if (r.type === "serie") serieTargets.push(...targets);
   }
 
@@ -148,7 +156,7 @@ async function resolveDiscountRuleProducts(ruleIds) {
   const or = [];
   if (productTargets.length) or.push({ _id: { $in: productTargets } });
   if (brandTargets.length) or.push({ brand: { $in: brandTargets } });
-  if (categoryTargets.length) or.push({ category: { $in: categoryTargets } });
+  or.push(...categoryFilters);
   if (serieTargets.length) or.push({ serie: { $in: serieTargets } });
   if (!or.length) return [];
 
@@ -365,6 +373,11 @@ async function resolveRule(rule) {
     default:
       return [];
   }
+}
+
+/** Union of the products every rule matches, as id strings (discount rules have no exclude operator). */
+export async function resolveProductRuleIds(rules) {
+  return [...new Set((await Promise.all(rules.map(resolveRule))).flat())];
 }
 
 /**

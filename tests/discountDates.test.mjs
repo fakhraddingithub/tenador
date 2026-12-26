@@ -16,6 +16,7 @@ const stubs = {
   "@/lib/requireAdminPermission": "export default async function() { return {}; }",
   "@/lib/revalidate": "export function revalidateContent() {}",
   "next/server": "export const NextResponse = Response;",
+  "next/cache": "export const unstable_cache = (fn) => fn;",
   "@/lib/Exchangerate": "export async function getCachedRate(){return 1;} export function eurToToman(v,r){return v*r;}",
 };
 registerHooks({

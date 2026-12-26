@@ -11,10 +11,11 @@ export async function PATCH(req, { params }) {
   if (denied) return denied;
 
   await connectToDB();
+  const { id } = await params;
   const body = await req.json();
 
   const rule = await CoachCredit.findByIdAndUpdate(
-    params.id,
+    id,
     { $set: body },
     { new: true, runValidators: true }
   ).populate("coach", "name lastName phone coachCode");
@@ -29,7 +30,8 @@ export async function DELETE(req, { params }) {
   if (denied) return denied;
 
   await connectToDB();
-  const rule = await CoachCredit.findByIdAndDelete(params.id);
+  const { id } = await params;
+  const rule = await CoachCredit.findByIdAndDelete(id);
   if (!rule) return NextResponse.json({ error: "پیدا نشد" }, { status: 404 });
   return NextResponse.json({ success: true });
 }

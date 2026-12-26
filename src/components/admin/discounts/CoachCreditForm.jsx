@@ -1,6 +1,7 @@
 "use client";
 // components/admin/discounts/CoachCreditForm.jsx
 import AdminInput from "@/components/admin/AdminInput";
+import { inputCls } from "./DiscountRow";
 import { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 
@@ -129,7 +130,7 @@ export default function CoachCreditForm({ initial, onSuccess, onCancel }) {
               value="all_coaches"
               checked={form.scope === "all_coaches"}
               onChange={() => set("scope", "all_coaches")}
-              className="accent-[#aa4725]"
+              className="accent-[var(--color-primary)]"
             />
             <span className="text-sm">همه مربیان</span>
           </label>
@@ -139,7 +140,7 @@ export default function CoachCreditForm({ initial, onSuccess, onCancel }) {
               value="specific_coach"
               checked={form.scope === "specific_coach"}
               onChange={() => set("scope", "specific_coach")}
-              className="accent-[#aa4725]"
+              className="accent-[var(--color-primary)]"
             />
             <span className="text-sm">مربی خاص</span>
           </label>
@@ -238,7 +239,7 @@ export default function CoachCreditForm({ initial, onSuccess, onCancel }) {
             type="checkbox"
             checked={form.conditions.onlyNewStudents}
             onChange={(e) => set("conditions.onlyNewStudents", e.target.checked)}
-            className="accent-[#aa4725]"
+            className="accent-[var(--color-primary)]"
           />
           فقط برای شاگردان جدید (اولین خرید)
         </label>
@@ -292,7 +293,7 @@ export default function CoachCreditForm({ initial, onSuccess, onCancel }) {
         <button
           type="submit"
           disabled={saving}
-          className="flex-1 bg-[#aa4725] text-white py-2.5 rounded-xl font-medium hover:bg-[#8f3a1e] transition-colors disabled:opacity-60"
+          className="flex-1 bg-[var(--color-primary)] text-white py-2.5 rounded-xl font-medium hover:bg-[var(--color-primary-hover)] transition-colors disabled:opacity-60"
         >
           {saving ? "در حال ذخیره..." : initial ? "ویرایش" : "ایجاد"}
         </button>
@@ -317,5 +318,3 @@ function Field({ label, children }) {
   );
 }
 
-const inputCls =
-  "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#aa4725] focus:ring-1 focus:ring-[#aa4725]/20 transition-colors bg-white";

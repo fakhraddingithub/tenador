@@ -6,11 +6,10 @@
 // برند، سری یا دسته‌بندی است.
 
 import AdminInput from "@/components/admin/AdminInput";
-import { useState, useEffect, useRef, useCallback } from "react";
+import EventEntityPicker from "@/components/admin/events/EventEntityPicker";
+import { inputCls } from "./DiscountRow";
+import { useState } from "react";
 import { toast } from "react-toastify";
-
-const inputCls =
-  "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#aa4725] focus:ring-1 focus:ring-[#aa4725]/20 transition-colors bg-white";
 
 const QTY_TYPES = [
   { value: "global",   label: "همه محصولات",   hasTargets: false },
@@ -21,115 +20,6 @@ const QTY_TYPES = [
 ];
 
 const emptyTier = () => ({ minQty: 2, discount: { kind: "percent", value: "" } });
-
-// ─── Autocomplete hook ────────────────────────────────────────────────────────
-function useSearchDropdown(searchType) {
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [open, setOpen] = useState(false);
-  const timer = useRef(null);
-
-  const search = useCallback(async (q) => {
-    if (!q || !searchType) { setResults([]); setOpen(false); return; }
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/admin/discounts/search?type=${searchType}&q=${encodeURIComponent(q)}`);
-      const data = await res.json();
-      setResults(data.items || []);
-      setOpen(true);
-    } catch { setResults([]); }
-    finally { setLoading(false); }
-  }, [searchType]);
-
-  const handleQueryChange = (val) => {
-    setQuery(val);
-    clearTimeout(timer.current);
-    if (!val.trim()) { setResults([]); setOpen(false); return; }
-    timer.current = setTimeout(() => search(val), 300);
-  };
-
-  const reset = () => { setQuery(""); setResults([]); setOpen(false); };
-  return { query, handleQueryChange, results, loading, open, setOpen, reset };
-}
-
-// ─── انتخاب چند هدف با Autocomplete ─────────────────────────────────────────
-function TargetSearchField({ searchType, selectedItems, onAdd, onRemove }) {
-  const dd = useSearchDropdown(searchType);
-  const wrapRef = useRef(null);
-
-  useEffect(() => {
-    const h = (e) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) dd.setOpen(false); };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
-  }, [dd]);
-
-  const handleSelect = (item) => {
-    if (!selectedItems.find((s) => s._id === String(item._id)))
-      onAdd({ _id: String(item._id), label: item.label, image: item.image || null });
-    dd.reset();
-  };
-
-  return (
-    <div className="space-y-2">
-      {selectedItems.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {selectedItems.map((item) => (
-            <span key={item._id} className="inline-flex items-center gap-1 bg-[#aa4725]/10 border border-[#aa4725]/30 text-[#aa4725] text-xs px-2.5 py-1 rounded-full">
-              {item.image && <img src={item.image} alt="" className="w-4 h-4 rounded-full object-cover" />}
-              {item.label}
-              <button type="button" onClick={() => onRemove(item._id)} className="text-[#aa4725]/60 hover:text-[#aa4725] font-bold leading-none">×</button>
-            </span>
-          ))}
-        </div>
-      )}
-      <div className="relative" ref={wrapRef}>
-        <input
-          type="text" value={dd.query}
-          onChange={(e) => dd.handleQueryChange(e.target.value)}
-          onFocus={() => dd.query && dd.results.length && dd.setOpen(true)}
-          className={inputCls} placeholder="نام را تایپ کنید..." autoComplete="off"
-        />
-        {dd.loading && <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">جستجو...</span>}
-        {dd.open && (
-          <ul className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto">
-            {dd.results.length === 0
-              ? <li className="px-4 py-3 text-sm text-gray-400 text-right">همچین آیتمی وجود ندارد</li>
-              : dd.results.map((item) => (
-                <li key={String(item._id)} onMouseDown={() => handleSelect(item)}
-                  className="flex items-center gap-2.5 px-3 py-2.5 hover:bg-gray-50 cursor-pointer transition-colors border-b border-gray-50 last:border-none">
-                  {item.image
-                    ? <img src={item.image} alt="" className="w-8 h-8 rounded object-cover flex-shrink-0" />
-                    : <div className="w-8 h-8 rounded bg-gray-100 flex-shrink-0" />}
-                  <div className="text-right">
-                    <p className="text-sm font-medium text-gray-800">{item.label}</p>
-                    {item.sub && <p className="text-xs text-gray-400">{item.sub}</p>}
-                  </div>
-                </li>
-              ))
-            }
-          </ul>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// resolve کردن اسم اهداف هنگام ویرایش
-async function resolveTargetLabels(searchType, ids) {
-  if (!ids?.length || !searchType) return [];
-  try {
-    const res = await fetch(`/api/admin/discounts/search?type=${searchType}&ids=${ids.join(",")}`);
-    const data = await res.json();
-    if (data.items?.length) {
-      return ids.map((id) => {
-        const found = data.items.find((i) => String(i._id) === String(id));
-        return found ? { _id: String(id), label: found.label, image: found.image || null } : { _id: String(id), label: String(id), image: null };
-      });
-    }
-  } catch { /* fallback */ }
-  return ids.map((id) => ({ _id: String(id), label: String(id), image: null }));
-}
 
 // تبدیل Date → مقدار input[type=datetime-local]
 function toLocalInput(value) {
@@ -142,8 +32,7 @@ function toLocalInput(value) {
 
 export default function QuantityDiscountForm({ initial, onSuccess, onCancel }) {
   const [type, setType] = useState(initial?.type || "global");
-  const [selectedTargets, setSelectedTargets] = useState([]);
-  const [resolvingTargets, setResolvingTargets] = useState(false);
+  const [targets, setTargets] = useState((initial?.targets || []).map(String));
   const [title, setTitle] = useState(initial?.title || "");
   const [tiers, setTiers] = useState(
     initial?.tiers?.length
@@ -161,25 +50,10 @@ export default function QuantityDiscountForm({ initial, onSuccess, onCancel }) {
   const [endAt, setEndAt] = useState(toLocalInput(initial?.endAt));
   const [submitting, setSubmitting] = useState(false);
 
-  // resolve اهداف هنگام ویرایش
-  useEffect(() => {
-    if (!initial) return;
-    const selectedType = QTY_TYPES.find((t) => t.value === initial.type);
-    if (selectedType?.hasTargets && initial.targets?.length) {
-      setResolvingTargets(true);
-      resolveTargetLabels(selectedType.searchType, initial.targets.map(String))
-        .then(setSelectedTargets)
-        .finally(() => setResolvingTargets(false));
-    }
-  }, [initial]);
-
   const handleTypeChange = (newType) => {
     setType(newType);
-    setSelectedTargets([]);
+    setTargets([]);
   };
-
-  const addTarget    = (item) => setSelectedTargets((prev) => prev.find((t) => t._id === item._id) ? prev : [...prev, item]);
-  const removeTarget = (id)   => setSelectedTargets((prev) => prev.filter((t) => t._id !== id));
 
   const updateTier = (index, patch) => {
     setTiers((prev) =>
@@ -195,7 +69,7 @@ export default function QuantityDiscountForm({ initial, onSuccess, onCancel }) {
     e.preventDefault();
 
     const selectedTypeDef = QTY_TYPES.find((t) => t.value === type);
-    if (selectedTypeDef?.hasTargets && selectedTargets.length === 0) {
+    if (selectedTypeDef?.hasTargets && targets.length === 0) {
       toast.error("حداقل یک هدف انتخاب کنید");
       return;
     }
@@ -208,7 +82,7 @@ export default function QuantityDiscountForm({ initial, onSuccess, onCancel }) {
     try {
       const payload = {
         type,
-        targets: type !== "global" ? selectedTargets.map((t) => t._id) : [],
+        targets: type !== "global" ? targets : [],
         title: title.trim(),
         tiers: tiers.map((t) => ({
           minQty: Number(t.minQty),
@@ -280,16 +154,7 @@ export default function QuantityDiscountForm({ initial, onSuccess, onCancel }) {
       {selectedTypeDef?.hasTargets && (
         <div className="space-y-1.5">
           <label className="text-sm font-medium text-gray-700">انتخاب هدف *</label>
-          {resolvingTargets ? (
-            <div className="text-xs text-gray-400 py-2">در حال بارگذاری...</div>
-          ) : (
-            <TargetSearchField
-              searchType={selectedTypeDef.searchType}
-              selectedItems={selectedTargets}
-              onAdd={addTarget}
-              onRemove={removeTarget}
-            />
-          )}
+          <EventEntityPicker key={type} searchType={selectedTypeDef.searchType} value={targets} onChange={setTargets} />
         </div>
       )}
 
@@ -300,7 +165,7 @@ export default function QuantityDiscountForm({ initial, onSuccess, onCancel }) {
           <button
             type="button"
             onClick={() => setTiers((prev) => [...prev, emptyTier()])}
-            className="text-xs font-bold text-[#aa4725] hover:underline"
+            className="text-xs font-bold text-[var(--color-primary)] hover:underline"
           >
             + افزودن پله
           </button>
@@ -393,7 +258,7 @@ export default function QuantityDiscountForm({ initial, onSuccess, onCancel }) {
           type="checkbox"
           checked={active}
           onChange={(e) => setActive(e.target.checked)}
-          className="w-4 h-4 accent-[#aa4725]"
+          className="w-4 h-4 accent-[var(--color-primary)]"
         />
         فعال باشد
       </label>
@@ -410,7 +275,7 @@ export default function QuantityDiscountForm({ initial, onSuccess, onCancel }) {
         <button
           type="submit"
           disabled={submitting}
-          className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-[#aa4725] hover:bg-[#8f3a1e] disabled:opacity-60 transition-colors"
+          className="px-5 py-2 rounded-lg text-sm font-bold text-white bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-60 transition-colors"
         >
           {submitting ? "در حال ذخیره..." : initial?._id ? "ذخیره تغییرات" : "ایجاد تخفیف"}
         </button>

@@ -40,8 +40,10 @@ export default function EventEntityPicker({
     resolvedKey.current = key;
 
     let cancelled = false;
+    let done = false;
     (async () => {
       if (!ids.length) {
+        done = true;
         if (!cancelled) setSelected([]);
         return;
       }
@@ -55,6 +57,7 @@ export default function EventEntityPicker({
         );
         const data = await res.json();
         if (cancelled) return;
+        done = true;
         const items = (data.items || []).map((i) => ({
           _id: String(i._id),
           label: i.label,
@@ -72,6 +75,8 @@ export default function EventEntityPicker({
     })();
     return () => {
       cancelled = true;
+      // An interrupted lookup must run again, otherwise the chips stay empty.
+      if (!done) resolvedKey.current = "";
     };
   }, [value, searchType]); // eslint-disable-line react-hooks/exhaustive-deps
 

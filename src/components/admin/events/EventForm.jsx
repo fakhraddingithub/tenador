@@ -24,9 +24,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import ImageUpload from "@/components/admin/ImageUpload";
-import EventEntityPicker from "./EventEntityPicker";
-import DiscountRulePicker from "./DiscountRulePicker";
-import AttributeFilters from "@/components/features/filters/AttributeFilters";
+import ProductRulesEditor, { Input, Select } from "@/components/admin/productSelection/ProductRulesEditor";
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -38,33 +36,6 @@ function slugify(str) {
     .replace(/[^\w\-]+/g, "")
     .replace(/\-\-+/g, "-");
 }
-
-// Maps each product-rule type to how its value is captured in the UI.
-// "entity" rules pick real records via EventEntityPicker (stored as id arrays);
-// "number"/"tags" use plain inputs; "none" rules take no value.
-const RULE_INPUT = {
-  manual: { input: "entity", searchType: "product", hint: "محصولات را جستجو و انتخاب کنید" },
-  category: { input: "entity", searchType: "category", hint: "دسته‌بندی‌ها را انتخاب کنید" },
-  brand: { input: "entity", searchType: "brand", hint: "برندها را انتخاب کنید" },
-  serie: { input: "entity", searchType: "serie", hint: "سری‌ها را انتخاب کنید" },
-  sport: { input: "entity", searchType: "sport", hint: "ورزش‌ها را انتخاب کنید" },
-  new: { input: "number", placeholder: "تعداد روز (پیش‌فرض ۳۰)" },
-  bestseller: { input: "number", placeholder: "تعداد (پیش‌فرض ۵۰)" },
-  tag: { input: "tags", placeholder: "تگ‌ها را با کاما جدا کنید" },
-  discountRule: { input: "discountRules" },
-  color: { input: "color" },
-  attribute: { input: "attribute" },
-  featured: { input: "none" },
-  discount: { input: "none" },
-};
-
-// Default value for an "attribute" rule — the shared button filter state.
-const DEFAULT_ATTRIBUTE_VALUE = { filters: {} };
-
-// Default value object for a "By Color" rule. The admin only picks a color; hue
-// tolerance / min-saturation are hardcoded in the resolver. `excludedIds` holds
-// products the admin removed from the matched results during review.
-const DEFAULT_COLOR_VALUE = { hex: "#ff0080", excludedIds: [] };
 
 const EMPTY_FORM = {
   name: "",
@@ -129,44 +100,12 @@ function InputRow({ label, children }) {
   );
 }
 
-function Input({ className = "", ...props }) {
-  return (
-    <input
-      className={`w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-[var(--radius)] text-sm font-bold focus:outline-none focus:border-[var(--color-primary)] transition-all ${className}`}
-      {...props}
-    />
-  );
-}
-
 function Textarea({ className = "", ...props }) {
   return (
     <textarea
       className={`w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-[var(--radius)] text-sm leading-7 focus:outline-none focus:border-[var(--color-primary)] transition-all resize-none ${className}`}
       {...props}
     />
-  );
-}
-
-function Select({ className = "", children, ...props }) {
-  return (
-    <div className={`relative ${className}`}>
-      <select
-        className="appearance-none w-full pr-4 pl-9 py-2.5 bg-gray-50 border border-gray-200 rounded-[var(--radius)] text-sm font-bold focus:outline-none focus:border-[var(--color-primary)] transition-all"
-        {...props}
-      >
-        {children}
-      </select>
-      <svg
-        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        strokeWidth={2.5}
-        aria-hidden="true"
-      >
-        <path strokeLinecap="round" d="M19 9l-7 7-7-7" />
-      </svg>
-    </div>
   );
 }
 
@@ -365,240 +304,6 @@ function ThemeTab({ form, setField }) {
   );
 }
 
-// "By Color" rule input — pick a target color + perceptual match thresholds.
-// Matching is HSL hue-based on the backend (groups all shades of a color); the
-// product count is shown by the shared live preview below the rules list.
-const isValidHex = (hex) => typeof hex === "string" && /^#[0-9A-Fa-f]{6}$/.test(hex);
-
-function ColorRuleInput({ value, onChange }) {
-  const v = value && typeof value === "object" ? value : DEFAULT_COLOR_VALUE;
-  const set = (patch) => onChange({ ...DEFAULT_COLOR_VALUE, ...v, ...patch });
-  const hex = isValidHex(v.hex) ? v.hex : "#ff0080";
-  const excludedIds = Array.isArray(v.excludedIds) ? v.excludedIds : [];
-
-  const toggleExclude = (id) => {
-    const sid = String(id);
-    const next = excludedIds.includes(sid)
-      ? excludedIds.filter((x) => x !== sid)
-      : [...excludedIds, sid];
-    set({ excludedIds: next });
-  };
-
-  // Per-rule preview: resolve the products matching ONLY this color so the admin
-  // can review them and remove individual products before confirming. We send
-  // just the hex (no excludedIds) so removed products stay visible (dimmed) and
-  // can be restored. Debounced on the picked color.
-  const [matches, setMatches] = useState({ loading: false, items: null });
-  // Collapsed by default — a colour can match hundreds of products and the grid
-  // would otherwise swallow the whole rules section.
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (!isValidHex(hex)) return;
-    let cancelled = false;
-    const t = setTimeout(async () => {
-      setMatches((m) => ({ ...m, loading: true }));
-      try {
-        const res = await fetch("/api/admin/events/preview-products", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            productSelection: {
-              rules: [{ type: "color", operator: "include", value: { hex } }],
-              // 0 = بدون سقف — همهٔ محصولاتِ منطبق باید برای بازبینی دیده شوند
-              limit: 0,
-            },
-          }),
-        });
-        const data = await res.json();
-        if (!cancelled) setMatches({ loading: false, items: data.products || [] });
-      } catch {
-        if (!cancelled) setMatches({ loading: false, items: [] });
-      }
-    }, 500);
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
-    };
-  }, [hex]);
-
-  // Removed products stay visible (dimmed) so the admin can restore them, but
-  // they sink to the END of the list instead of leaving a hole mid-grid.
-  // Array#sort is stable, so each group keeps its original order.
-  const isExcludedId = (id) => excludedIds.includes(String(id));
-  const items = [...(matches.items || [])].sort(
-    (a, b) => (isExcludedId(a._id) ? 1 : 0) - (isExcludedId(b._id) ? 1 : 0)
-  );
-  const remaining = items.filter((p) => !isExcludedId(p._id)).length;
-
-  return (
-    <div className="space-y-4 bg-white rounded-lg border border-gray-100 p-4">
-      {/* Target color — the only control the admin sets */}
-      <div className="flex items-center gap-3">
-        <input
-          type="color"
-          value={hex}
-          onChange={(e) => set({ hex: e.target.value })}
-          className="w-12 h-10 p-1 border rounded bg-white cursor-pointer shadow-sm shrink-0"
-          aria-label="رنگ هدف"
-        />
-        <Input
-          value={v.hex || ""}
-          onChange={(e) => set({ hex: e.target.value })}
-          placeholder="#ff0080"
-          dir="ltr"
-          className="font-mono"
-        />
-        <div
-          className="w-10 h-10 rounded-lg border border-gray-200 shrink-0"
-          style={{ background: hex }}
-          title="پیش‌نمایش رنگ"
-        />
-      </div>
-      <p className="text-[11px] text-gray-400 font-bold leading-5">
-        یک رنگ هدف انتخاب کنید — همهٔ محصولاتی که رنگشان در محدودهٔ این رنگ قرار می‌گیرد
-        انتخاب می‌شوند (همهٔ طیف‌های صورتی، آبی و … با هم گروه می‌شوند). محصولات ناخواسته را
-        می‌توانید از نتایج زیر حذف کنید.
-      </p>
-
-      {/* Matched products — review & remove before confirming (collapsible) */}
-      <div className="border-t border-gray-100 pt-3">
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          aria-expanded={open}
-          className="w-full flex items-center justify-between gap-2 mb-2 py-1 hover:opacity-80 transition-opacity"
-        >
-          <span className="flex items-center gap-1.5 text-xs font-black text-gray-600">
-            <svg
-              className={`w-3.5 h-3.5 text-gray-400 transition-transform ${open ? "rotate-180" : ""}`}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={3}
-              aria-hidden="true"
-            >
-              <path strokeLinecap="round" d="M19 9l-7 7-7-7" />
-            </svg>
-            محصولات منطبق با این رنگ
-          </span>
-          {matches.items !== null && (
-            <span className="text-[11px] font-bold text-gray-400">
-              {remaining.toLocaleString("fa-IR")} انتخاب‌شده
-              {excludedIds.length > 0 &&
-                ` — ${excludedIds.length.toLocaleString("fa-IR")} حذف‌شده`}
-            </span>
-          )}
-        </button>
-
-        {open && matches.loading && (
-          <p className="text-[11px] text-gray-400 font-bold py-2">در حال بررسی…</p>
-        )}
-
-        {open && !matches.loading && matches.items !== null && items.length === 0 && (
-          <p className="text-[11px] text-gray-400 font-bold py-2">
-            هیچ محصولی با این رنگ یافت نشد.
-          </p>
-        )}
-
-        {open && items.length > 0 && (
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
-            {items.map((p) => {
-              const isExcluded = excludedIds.includes(String(p._id));
-              return (
-                <div
-                  key={p._id}
-                  className={`relative bg-white rounded-lg border p-1.5 flex flex-col items-center text-center transition-opacity ${
-                    isExcluded ? "border-red-100 opacity-40" : "border-gray-100"
-                  }`}
-                  title={p.name}
-                >
-                  <button
-                    type="button"
-                    onClick={() => toggleExclude(p._id)}
-                    className={`absolute top-1 right-1 z-10 w-5 h-5 flex items-center justify-center rounded-full text-[10px] font-black shadow-sm transition-all ${
-                      isExcluded
-                        ? "bg-gray-200 text-gray-600 hover:bg-gray-300"
-                        : "bg-red-500 text-white hover:bg-red-600"
-                    }`}
-                    aria-label={isExcluded ? "بازگرداندن محصول" : "حذف محصول"}
-                    title={isExcluded ? "بازگرداندن" : "حذف از نتایج"}
-                  >
-                    {isExcluded ? "↺" : "✕"}
-                  </button>
-                  <div className="w-full aspect-square rounded-md overflow-hidden bg-gray-50 flex items-center justify-center">
-                    {p.mainImage ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={p.mainImage} alt="" className="w-full h-full object-contain" />
-                    ) : (
-                      <span className="text-gray-200 text-lg">▪</span>
-                    )}
-                  </div>
-                  <p className="text-[9px] font-bold text-gray-500 mt-1 line-clamp-1 w-full">
-                    {p.name}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// "By Attribute" rule input — the SAME button filter UI the storefront uses
-// (incl. the 16-color swatch grid). Options come from /attribute-options, which
-// builds them from the filterable attributes' existing product values. The value
-// shape is { filters: { [name]: [values] } }, resolved server-side by
-// resolveAttributeRule via the shared productMatchesAttrFilters.
-function AttributeRuleInput({ value, onChange }) {
-  const v = value && typeof value === "object" ? value : DEFAULT_ATTRIBUTE_VALUE;
-  const filters = v.filters && typeof v.filters === "object" ? v.filters : {};
-  const [meta, setMeta] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch("/api/admin/events/attribute-options");
-        const data = await res.json();
-        if (!cancelled) setMeta(data.meta || []);
-      } catch {
-        if (!cancelled) setMeta([]);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  return (
-    <div className="bg-white rounded-lg border border-gray-100 overflow-hidden">
-      {loading && (
-        <p className="text-[11px] text-gray-400 font-bold p-4">در حال بارگذاری مشخصات…</p>
-      )}
-      {!loading && meta.length === 0 && (
-        <p className="text-[11px] text-gray-400 font-bold p-4">
-          هیچ ویژگیِ «قابل فیلتر» تعریف نشده — از تنظیماتِ دسته‌بندی فعالش کنید.
-        </p>
-      )}
-      {!loading && meta.length > 0 && (
-        <AttributeFilters
-          attrMeta={meta}
-          attrFilters={filters}
-          setAttrFilters={(next) => onChange({ filters: next })}
-          defaultOpen
-          exactValues
-        />
-      )}
-    </div>
-  );
-}
-
 // A draggable card in the rule-preview grid. The whole card is the drag handle
 // (nothing on it is clickable), so re-ordering is a single grab.
 function SortablePreviewCard({ product }) {
@@ -640,35 +345,6 @@ function ProductsTab({ form, setField }) {
   const rules = form.productSelection.rules;
   const setPs = (key, val) =>
     setField("productSelection", { ...form.productSelection, [key]: val });
-
-  const addRule = () => {
-    setPs("rules", [...rules, { type: "category", operator: "include", value: [], label: "" }]);
-  };
-
-  const updateRule = (i, patch) => {
-    const next = rules.map((r, idx) => (idx === i ? { ...r, ...patch } : r));
-    setPs("rules", next);
-  };
-
-  // Reset the value to the right shape when the rule type changes.
-  const changeRuleType = (i, type) => {
-    const kind = RULE_INPUT[type]?.input;
-    const arrayKinds = ["entity", "tags", "discountRules"];
-    const value = arrayKinds.includes(kind)
-      ? []
-      : kind === "color"
-      ? { ...DEFAULT_COLOR_VALUE }
-      : kind === "attribute"
-      ? { filters: {} }
-      : kind === "number"
-      ? ""
-      : "";
-    updateRule(i, { type, value });
-  };
-
-  const removeRule = (i) => {
-    setPs("rules", rules.filter((_, idx) => idx !== i));
-  };
 
   // Live preview — resolves the current rules to real products so the admin can
   // confirm the selection works before saving (works for unsaved drafts too).
@@ -758,134 +434,12 @@ function ProductsTab({ form, setField }) {
         </div>
       </div>
 
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <p className="text-sm font-black text-gray-700">قوانین انتخاب محصول</p>
-          <button
-            type="button"
-            onClick={addRule}
-            className="text-xs font-black px-3 py-1.5 rounded-lg text-white transition-all"
-            style={{ background: "var(--color-primary)" }}
-          >
-            + افزودن قانون
-          </button>
-        </div>
-
-        {rules.length === 0 && (
-          <div className="text-center py-8 border-2 border-dashed border-gray-200 rounded-xl text-gray-400 text-xs font-bold">
-            هنوز قانونی تعریف نشده — همه محصولات فعال نمایش داده می‌شوند
-          </div>
-        )}
-
-        {rules.map((rule, i) => {
-          const meta = RULE_INPUT[rule.type] || {};
-          return (
-            <div key={i} className="bg-gray-50 rounded-xl p-4 space-y-3">
-              {/* Row 1: operator + type + remove */}
-              <div className="flex items-center gap-3">
-                <Select
-                  value={rule.operator}
-                  onChange={(e) => updateRule(i, { operator: e.target.value })}
-                  className="w-28 shrink-0"
-                >
-                  <option value="include">شامل</option>
-                  <option value="exclude">استثنا</option>
-                </Select>
-
-                <Select
-                  value={rule.type}
-                  onChange={(e) => changeRuleType(i, e.target.value)}
-                  className="flex-1"
-                >
-                  <option value="manual">محصولات مشخص</option>
-                  <option value="category">دسته‌بندی</option>
-                  <option value="brand">برند</option>
-                  <option value="serie">سری</option>
-                  <option value="sport">ورزش</option>
-                  <option value="featured">ویژه‌شده</option>
-                  <option value="bestseller">پرفروش‌ها</option>
-                  <option value="new">محصولات جدید</option>
-                  <option value="discountRule">بر اساس قانون تخفیف</option>
-                  <option value="color">بر اساس رنگ</option>
-                  <option value="attribute">بر اساس مشخصات</option>
-                  <option value="tag">تگ</option>
-                </Select>
-
-                <button
-                  type="button"
-                  onClick={() => removeRule(i)}
-                  className="w-9 h-9 shrink-0 flex items-center justify-center rounded-lg bg-red-50 text-red-400 hover:bg-red-500 hover:text-white transition-all text-xs border border-red-100"
-                  aria-label="حذف قانون"
-                >
-                  ✕
-                </button>
-              </div>
-
-              {/* Row 2: value input (depends on rule type) */}
-              {meta.input === "entity" && (
-                <EventEntityPicker
-                  searchType={meta.searchType}
-                  value={Array.isArray(rule.value) ? rule.value : []}
-                  onChange={(ids) => updateRule(i, { value: ids })}
-                  placeholder={meta.hint}
-                />
-              )}
-
-              {meta.input === "number" && (
-                <Input
-                  type="number"
-                  min={1}
-                  value={rule.value ?? ""}
-                  onChange={(e) => updateRule(i, { value: e.target.value })}
-                  placeholder={meta.placeholder}
-                />
-              )}
-
-              {meta.input === "tags" && (
-                <Input
-                  value={Array.isArray(rule.value) ? rule.value.join(", ") : rule.value || ""}
-                  onChange={(e) =>
-                    updateRule(i, {
-                      value: e.target.value
-                        .split(",")
-                        .map((t) => t.trim())
-                        .filter(Boolean),
-                    })
-                  }
-                  placeholder={meta.placeholder}
-                />
-              )}
-
-              {meta.input === "discountRules" && (
-                <DiscountRulePicker
-                  value={Array.isArray(rule.value) ? rule.value : []}
-                  onChange={(ids) => updateRule(i, { value: ids })}
-                />
-              )}
-
-              {meta.input === "color" && (
-                <ColorRuleInput
-                  value={rule.value}
-                  onChange={(val) => updateRule(i, { value: val })}
-                />
-              )}
-
-              {meta.input === "attribute" && (
-                <AttributeRuleInput
-                  value={rule.value}
-                  onChange={(val) => updateRule(i, { value: val })}
-                />
-              )}
-
-              {meta.input === "none" && (
-                <p className="text-[11px] text-gray-400 font-bold">
-                  این قانون نیازی به مقدار ندارد — به‌صورت خودکار اعمال می‌شود.
-                </p>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      <ProductRulesEditor
+        rules={rules}
+        onChange={(next) => setPs("rules", next)}
+        withOperator
+        emptyText="هنوز قانونی تعریف نشده — همه محصولات فعال نمایش داده می‌شوند"
+      />
 
       {/* Live preview */}
       <div className="border-t border-gray-100 pt-5">

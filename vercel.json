@@ -16,6 +16,10 @@
     {
       "path": "/api/cron/product-images",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/discount-selections",
+      "schedule": "30 20 * * *"
     }
   ]
 }

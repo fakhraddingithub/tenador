@@ -1,12 +1,14 @@
 "use client";
 // src/components/admin/discounts/CouponForm.jsx
 //
-// فرم ساخت/ویرایش کد تخفیف — هم‌خانواده با DiscountRuleForm.
+// فرم ساخت/ویرایش کد تخفیف.
 // اعتبارسنجی و اعمال کد هنگام خرید از قبل در priceEngine انجام می‌شود.
 
 import { getCategoryLabel } from "base/utils/categoryLabel";
 import AdminInput from "@/components/admin/AdminInput";
-import { useState, useEffect, useRef, useCallback } from "react";
+import EventEntityPicker from "@/components/admin/events/EventEntityPicker";
+import { inputCls } from "./DiscountRow";
+import { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import { formatIranDateTimeLocal } from "@/lib/iranDateTime";
 import { useCategories } from "@/hooks/useAdminRefData";
@@ -30,110 +32,6 @@ const defaultForm = {
   applicableTo: "all",
 };
 
-const inputCls =
-  "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-[#aa4725] focus:ring-1 focus:ring-[#aa4725]/20 transition-colors bg-white";
-
-// ─── Autocomplete (مشابه DiscountRuleForm) ───────────────────────────────────
-function useSearchDropdown(searchType) {
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [open, setOpen] = useState(false);
-  const timer = useRef(null);
-
-  const search = useCallback(
-    async (q) => {
-      if (!q || !searchType) { setResults([]); setOpen(false); return; }
-      setLoading(true);
-      try {
-        const res = await fetch(`/api/admin/discounts/search?type=${searchType}&q=${encodeURIComponent(q)}`);
-        const data = await res.json();
-        setResults(data.items || []);
-        setOpen(true);
-      } catch { setResults([]); }
-      finally { setLoading(false); }
-    },
-    [searchType]
-  );
-
-  const handleQueryChange = (val) => {
-    setQuery(val);
-    clearTimeout(timer.current);
-    if (!val.trim()) { setResults([]); setOpen(false); return; }
-    timer.current = setTimeout(() => search(val), 300);
-  };
-
-  const reset = () => { setQuery(""); setResults([]); setOpen(false); };
-  return { query, handleQueryChange, results, loading, open, setOpen, reset };
-}
-
-function TargetSearchField({ searchType, selectedItems, onAdd, onRemove }) {
-  const dd = useSearchDropdown(searchType);
-  const wrapRef = useRef(null);
-
-  useEffect(() => {
-    const h = (e) => { if (wrapRef.current && !wrapRef.current.contains(e.target)) dd.setOpen(false); };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
-  }, [dd]);
-
-  const handleSelect = (item) => {
-    if (!selectedItems.find((s) => s._id === String(item._id)))
-      onAdd({ _id: String(item._id), label: item.label, image: item.image || null });
-    dd.reset();
-  };
-
-  return (
-    <div className="space-y-2">
-      {selectedItems.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {selectedItems.map((item) => (
-            <span key={item._id} className="inline-flex items-center gap-1 bg-[#aa4725]/10 border border-[#aa4725]/30 text-[#aa4725] text-xs px-2.5 py-1 rounded-full">
-              {item.image && <img src={item.image} alt="" className="w-4 h-4 rounded-full object-cover" />}
-              {item.label}
-              <button type="button" onClick={() => onRemove(item._id)} className="text-[#aa4725]/60 hover:text-[#aa4725] font-bold leading-none">×</button>
-            </span>
-          ))}
-        </div>
-      )}
-      <div className="relative" ref={wrapRef}>
-        <input
-          type="text"
-          value={dd.query}
-          onChange={(e) => dd.handleQueryChange(e.target.value)}
-          onFocus={() => dd.query && dd.results.length && dd.setOpen(true)}
-          className={inputCls}
-          placeholder="نام را تایپ کنید..."
-          autoComplete="off"
-        />
-        {dd.loading && <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">جستجو...</span>}
-        {dd.open && (
-          <ul className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto">
-            {dd.results.length === 0 ? (
-              <li className="px-4 py-3 text-sm text-gray-400 text-right">همچین آیتمی وجود ندارد</li>
-            ) : (
-              dd.results.map((item) => (
-                <li
-                  key={String(item._id)}
-                  onMouseDown={() => handleSelect(item)}
-                  className="flex items-center gap-2.5 px-3 py-2.5 hover:bg-gray-50 cursor-pointer transition-colors border-b border-gray-50 last:border-none"
-                >
-                  {item.image
-                    ? <img src={item.image} alt="" className="w-8 h-8 rounded object-cover flex-shrink-0" />
-                    : <div className="w-8 h-8 rounded bg-gray-100 flex-shrink-0" />}
-                  <div className="text-right">
-                    <p className="text-sm font-medium text-gray-800">{item.label}</p>
-                    {item.sub && <p className="text-xs text-gray-400">{item.sub}</p>}
-                  </div>
-                </li>
-              ))
-            )}
-          </ul>
-        )}
-      </div>
-    </div>
-  );
-}
 
 // ─── انتخاب دسته‌بندی‌ها (لیست کامل با چک‌باکس) ────────────────────────────────
 function CategoryTargetField({ selectedIds, onChange }) {
@@ -159,7 +57,7 @@ function CategoryTargetField({ selectedIds, onChange }) {
               onChange={(e) =>
                 onChange(e.target.checked ? [...selectedIds, id] : selectedIds.filter((x) => x !== id))
               }
-              className="accent-[#aa4725]"
+              className="accent-[var(--color-primary)]"
             />
             <span className="truncate">{getCategoryLabel(cat)}</span>
           </label>
@@ -172,39 +70,18 @@ function CategoryTargetField({ selectedIds, onChange }) {
   );
 }
 
-// ─── تبدیل آی‌دی هدف‌ها به اسم هنگام ویرایش (product/brand) ───────────────────
-async function resolveTargetLabels(searchType, ids) {
-  if (!ids?.length) return [];
-  try {
-    const res = await fetch(`/api/admin/discounts/search?type=${searchType}&ids=${ids.join(",")}`);
-    const data = await res.json();
-    if (data.items?.length) {
-      return ids.map((id) => {
-        const found = data.items.find((i) => String(i._id) === String(id));
-        return found
-          ? { _id: String(id), label: found.label, image: found.image || null }
-          : { _id: String(id), label: String(id), image: null };
-      });
-    }
-  } catch { /* fallback */ }
-  return ids.map((id) => ({ _id: String(id), label: String(id), image: null }));
-}
-
 const toLocalInput = (date) => (date ? formatIranDateTimeLocal(date) : "");
 
 // ─── Main Form ────────────────────────────────────────────────────────────────
 export default function CouponForm({ initial, onSuccess, onCancel }) {
   const [form, setForm] = useState(defaultForm);
-  const [selectedTargets, setSelectedTargets] = useState([]); // برای product/brand
-  const [categoryTargets, setCategoryTargets] = useState([]); // برای category
+  const [targets, setTargets] = useState([]);
   const [saving, setSaving] = useState(false);
-  const [resolvingTargets, setResolvingTargets] = useState(false);
 
   useEffect(() => {
     if (!initial) {
       setForm(defaultForm);
-      setSelectedTargets([]);
-      setCategoryTargets([]);
+      setTargets([]);
       return;
     }
 
@@ -220,21 +97,7 @@ export default function CouponForm({ initial, onSuccess, onCancel }) {
       applicableTo: initial.applicableTo || "all",
     });
 
-    const targetIds = (initial.targets || []).map((t) => String(t));
-
-    if (initial.applicableTo === "category") {
-      setCategoryTargets(targetIds);
-      setSelectedTargets([]);
-    } else if (initial.applicableTo === "product" || initial.applicableTo === "brand") {
-      setResolvingTargets(true);
-      resolveTargetLabels(initial.applicableTo, targetIds)
-        .then((resolved) => setSelectedTargets(resolved))
-        .finally(() => setResolvingTargets(false));
-      setCategoryTargets([]);
-    } else {
-      setSelectedTargets([]);
-      setCategoryTargets([]);
-    }
+    setTargets((initial.targets || []).map(String));
   }, [initial]);
 
   const set = (path, value) =>
@@ -246,17 +109,11 @@ export default function CouponForm({ initial, onSuccess, onCancel }) {
 
   const handleApplicableChange = (value) => {
     set("applicableTo", value);
-    setSelectedTargets([]);
-    setCategoryTargets([]);
+    setTargets([]);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    const targets =
-      form.applicableTo === "category"
-        ? categoryTargets
-        : selectedTargets.map((t) => t._id);
 
     if (form.applicableTo !== "all" && targets.length === 0) {
       return toast.error("برای محدوده انتخاب‌شده حداقل یک هدف انتخاب کنید");
@@ -358,19 +215,10 @@ export default function CouponForm({ initial, onSuccess, onCancel }) {
 
       {selectedOption?.hasTargets && (
         <Field label="انتخاب هدف">
-          {resolvingTargets ? (
-            <div className="text-xs text-gray-400 py-2">در حال بارگذاری...</div>
-          ) : form.applicableTo === "category" ? (
-            <CategoryTargetField selectedIds={categoryTargets} onChange={setCategoryTargets} />
+          {form.applicableTo === "category" ? (
+            <CategoryTargetField selectedIds={targets} onChange={setTargets} />
           ) : (
-            <TargetSearchField
-              searchType={selectedOption.searchType}
-              selectedItems={selectedTargets}
-              onAdd={(item) =>
-                setSelectedTargets((prev) => prev.find((t) => t._id === item._id) ? prev : [...prev, item])
-              }
-              onRemove={(id) => setSelectedTargets((prev) => prev.filter((t) => t._id !== id))}
-            />
+            <EventEntityPicker key={form.applicableTo} searchType={selectedOption.searchType} value={targets} onChange={setTargets} />
           )}
         </Field>
       )}
@@ -424,7 +272,7 @@ export default function CouponForm({ initial, onSuccess, onCancel }) {
         <button
           type="submit"
           disabled={saving}
-          className="flex-1 bg-[#aa4725] text-white py-2.5 rounded-xl font-medium hover:bg-[#8f3a1e] transition-colors disabled:opacity-60"
+          className="flex-1 bg-[var(--color-primary)] text-white py-2.5 rounded-xl font-medium hover:bg-[var(--color-primary-hover)] transition-colors disabled:opacity-60"
         >
           {saving ? "در حال ذخیره..." : initial ? "ذخیره تغییرات" : "ایجاد کد تخفیف"}
         </button>

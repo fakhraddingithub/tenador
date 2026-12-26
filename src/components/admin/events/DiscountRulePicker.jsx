@@ -1,6 +1,7 @@
 "use client";
 
 import { matchesSearch } from "@/lib/search";
+import { DISCOUNT_TYPE_LABELS as TYPE_LABELS } from "@/lib/discountRuleInput";
 import { useState, useEffect, useRef } from "react";
 
 /**
@@ -14,25 +15,13 @@ import { useState, useEffect, useRef } from "react";
  * onChange → (ids: string[]) => void
  */
 
-const TYPE_LABELS = {
-  global: "همه محصولات",
-  product: "محصول",
-  category: "دسته‌بندی",
-  serie: "سری",
-  brand: "برند",
-  variant: "واریانت",
-  userRole: "نقش کاربر",
-  userLevel: "سطح کاربر",
-  cartValue: "حداقل سبد",
-};
-
 // Rule types that don't map to a product set on their own.
 const NON_PRODUCT_TYPES = new Set(["userRole", "userLevel", "cartValue", "variant"]);
 
 function discountLabel(rule) {
   const d = rule.discount || {};
   if (d.kind === "percent") return `${d.value}٪`;
-  return `${Number(d.value || 0).toLocaleString("fa-IR")} ت`;
+  return `${Number(d.value || 0).toLocaleString("fa-IR")} یورو`;
 }
 
 export default function DiscountRulePicker({ value = [], onChange }) {
@@ -46,12 +35,13 @@ export default function DiscountRulePicker({ value = [], onChange }) {
   const wrapRef = useRef(null);
   const timer = useRef(null);
 
-  // Load active discount rules once.
+  // Load the rules once. Inactive ones are only listed while selected, so a rule that was
+  // switched off after being picked still shows up and can be removed.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/admin/discounts?active=true&limit=100");
+        const res = await fetch("/api/admin/discounts?limit=500");
         const data = await res.json();
         if (!cancelled) setRules(data.rules || []);
       } catch {
@@ -124,7 +114,7 @@ export default function DiscountRulePicker({ value = [], onChange }) {
     onChange(next);
   };
 
-  const filtered = rules.filter((r) => matchesSearch(search, r.title, r.name));
+  const filtered = rules.filter((r) => (r.active || selectedIds.includes(String(r._id))) && matchesSearch(search, r.title, r.name));
 
   return (
     <div className="space-y-2" ref={wrapRef}>
@@ -264,7 +254,7 @@ export default function DiscountRulePicker({ value = [], onChange }) {
               <span className="text-[var(--color-primary)] font-black">
                 {count.toLocaleString("fa-IR")} محصول
               </span>{" "}
-              با این قوانین به Collection اضافه می‌شود
+              با این قوانین اضافه می‌شود
             </span>
           ) : null}
         </p>

@@ -44,6 +44,26 @@ const DiscountRuleSchema = new mongoose.Schema(
       { type: mongoose.Schema.Types.ObjectId, ref: "Brand", index: true },
     ],
 
+    // فقط برای type="product": قوانینِ انتخابِ محصول (دسته، برند، رنگ، …) و محصولاتی
+    // که ادمین از نتیجه حذف کرده. نتیجه‌ی این قوانین همیشه در `targets` نوشته می‌شود
+    // (services/discountSelection.service.js)، پس موتورِ قیمت فقط targets را می‌خواند.
+    // نبودنش = قانونِ قدیمی با فهرستِ ثابتِ محصولات.
+    productSelection: {
+      type: new mongoose.Schema(
+        {
+          rules: [
+            new mongoose.Schema(
+              { type: { type: String, required: true }, value: { type: mongoose.Schema.Types.Mixed, default: "" } },
+              { _id: false },
+            ),
+          ],
+          excludedIds: { type: [String], default: [] },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
+
     // برای userRole: مثلاً ["coach", "national_player"]
     // نقشِ "seller" حذف شده است (با "store" ادغام شد) — قوانینِ قدیمی که آن را
     // هدف گرفته بودند با `npm run migrate:remove-seller-role` پاک‌سازی می‌شوند.

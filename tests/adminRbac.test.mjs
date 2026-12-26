@@ -3972,7 +3972,7 @@ test("the accepted-exception list stays small and justified", () => {
   assert.deepEqual(Object.keys(ACCEPTED.UI_ONLY_KEYS), ["analytics.export"]);
   // فاز ۶ آخرین کلیدِ «برنامه‌ریزی‌شده» را وصل کرد؛ این فهرست باید خالی بماند.
   assert.deepEqual(Object.keys(ACCEPTED.PLANNED_KEYS), []);
-  assert.deepEqual(Object.keys(ACCEPTED.VIEW_KEYS_WITH_WRITES), ["collections.view"]);
+  assert.deepEqual(Object.keys(ACCEPTED.VIEW_KEYS_WITH_WRITES), ["collections.view", "discounts.view"]);
   assert.deepEqual(Object.keys(ACCEPTED.ROUTE_GUARDED_MODULES).sort(), [
     "dashboard",
     "home",

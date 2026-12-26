@@ -160,8 +160,8 @@ export const ADMIN_API_PERMISSIONS = {
   "/admin/events/[id]/status": { PUT: "collections.publish" },
   "/admin/events/[id]/duplicate": { POST: "collections.create" },
   "/admin/events/[id]/products-preview": { GET: "collections.view" },
-  "/admin/events/attribute-options": { GET: "collections.view" },
-  "/admin/events/preview-products": { POST: "collections.view" },
+  "/admin/events/attribute-options": { GET: { any: ["collections.view", "discounts.view"] } },
+  "/admin/events/preview-products": { POST: { any: ["collections.view", "discounts.view"] } },
 
   // ── مالی ───────────────────────────────────────────────────────────
   "/admin/analytics": { GET: "analytics.view" },

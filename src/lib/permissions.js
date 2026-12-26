@@ -1166,6 +1166,8 @@ export const ADMIN_ROUTE_PERMISSIONS = {
 
   // مالی
   "/p-admin/discounts": ["discounts.view"],
+  "/p-admin/discounts/rules/new": ["discounts.create"],
+  "/p-admin/discounts/rules/[ruleId]": ["discounts.edit"],
   "/p-admin/exchange-rate": ["exchangeRate.view"],
   // هاب مالی: هر کدام از قابلیت‌های واقعیِ فرزند کافی است (حالت any).
   // فاز UI فقط تب‌ها/لینک‌های مجاز و اولین تبِ مجاز را نشان می‌دهد.

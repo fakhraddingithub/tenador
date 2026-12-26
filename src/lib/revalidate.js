@@ -1,4 +1,5 @@
 import { revalidatePath, revalidateTag } from "next/cache";
+import { after } from "next/server";
 import { dangerouslyDeleteByTag } from "@vercel/functions";
 import { SPORT_PAGES_CDN_TAG } from "@/lib/cdnCacheTags";
 
@@ -29,6 +30,27 @@ export function revalidateContent(tags = CONTENT_TAGS) {
     } catch {
       // در محیط‌هایی که revalidateTag در دسترس نیست بی‌صدا رد شو
     }
+  }
+  if (tags.includes("products")) refreshDiscountSelections();
+}
+
+/**
+ * تغییرِ محصول می‌تواند عضویتش در قوانینِ تخفیفِ «محصولات منتخب» را عوض کند (محصولِ
+ * جدیدِ یک دسته، رنگِ عوض‌شده، …). بعد از پاسخ اجرا می‌شود و ذخیره‌ی ادمین منتظرش
+ * نمی‌ماند؛ فقط اگر چیزی واقعاً عوض شد کشِ قیمت‌ها دوباره باطل می‌شود.
+ */
+function refreshDiscountSelections() {
+  try {
+    after(async () => {
+      try {
+        const { syncDiscountSelections } = await import("base/services/discountSelection.service");
+        if (await syncDiscountSelections()) for (const tag of ["products", "events"]) revalidateTag(tag);
+      } catch (error) {
+        console.error("[revalidate:discountSelections]", error);
+      }
+    });
+  } catch {
+    // بیرون از یک درخواست (اسکریپت، تست) after در دسترس نیست؛ cronِ شبانه جبران می‌کند.
   }
 }
 

@@ -22,8 +22,8 @@ import {
   isColorAttribute,
   getSwatchByName,
   productColorMatchesSwatch,
-} from "./colorMatch";
-import { normalizeForCompare } from "./persianNormalize";
+} from "./colorMatch.js";
+import { normalizeForCompare } from "./persianNormalize.js";
 
 // مقدارِ عددیِ خالص → Number، وگرنه null (مثل "98"، "305"، "21.5"، «۳۰۵»).
 // ارقامِ فارسی/عربی و ممیزِ «٫» عدد حساب می‌شوند (حرف نیستند)؛ هر حرف یا واحدی

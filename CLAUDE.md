@@ -41,7 +41,7 @@ npm run worker:installment-reminders   # Sends installment due-date reminders
 npm run worker:review-followup         # Sends "did your order arrive?" follow-up 3 days after delivery
 ```
 
-`installment-reminders` and `review-followup` are periodic scans (not BullMQ), designed to be triggered by an external scheduler rather than run continuously. In production they run via **Vercel Cron** (`vercel.json`), which calls `GET /api/cron/installment-reminders` and `GET /api/cron/review-followup` — both check an `Authorization: Bearer $CRON_SECRET` header (Vercel sets this automatically when `CRON_SECRET` is configured as a project env var) and 401 otherwise. The `npm run worker:*` scripts remain for local/manual runs. `GET /api/cron/product-images` (same auth) deletes ImageKit files that product MCP jobs imported but no product uses (`src/lib/productJobs/imageCleanup.js`); it has no worker script.
+`installment-reminders` and `review-followup` are periodic scans (not BullMQ), designed to be triggered by an external scheduler rather than run continuously. In production they run via **Vercel Cron** (`vercel.json`), which calls `GET /api/cron/installment-reminders` and `GET /api/cron/review-followup` — both check an `Authorization: Bearer $CRON_SECRET` header (Vercel sets this automatically when `CRON_SECRET` is configured as a project env var) and 401 otherwise. The `npm run worker:*` scripts remain for local/manual runs. `GET /api/cron/product-images` (same auth) deletes ImageKit files that product MCP jobs imported but no product uses (`src/lib/productJobs/imageCleanup.js`); it has no worker script. `GET /api/cron/discount-selections` (same auth) is described in «Discount rules».
 
 ## Architecture
 
@@ -117,6 +117,36 @@ Removing `baseUrl` instead could break imports that resolve from the repo root.
 ### Pricing
 
 `services/priceEngine.js` computes prices server-side (base price in Toman, discount rules, exchange rate conversion from USD). Results are precomputed and stored in `PriceCache` model. BullMQ workers (`workers/priceWorker.js`, `workers/discountWorker.js`) handle async recalculation when products or discount rules change.
+
+### Discount rules: several product-selection rules, one `targets` list
+
+A discount rule is created and edited on its own page (`/p-admin/discounts/rules/new`, `…/rules/[ruleId]`,
+`DiscountRuleEditor`); the other three tabs of `/p-admin/discounts` keep modal forms. All four lists render `DiscountRow`.
+
+For `type: "product"` the admin writes rules exactly like a collection's (`ProductRulesEditor`, shared with `EventForm`,
+without include/exclude) and sees every matched product as a card. Stored as `productSelection: { rules, excludedIds }`.
+**The price engine never reads it**: the server resolves it and writes the result to `targets`.
+
+| file | role |
+|---|---|
+| `src/lib/productSelectionRules.js` | pure: rule types, empty value, `cleanRuleValue`, `sanitizeProductSelection` |
+| `src/lib/discountRuleInput.js` | pure: `normalizeDiscountRule(body, current)`, run by both the page and the API; whitelisted fields only |
+| `services/discountSelection.service.js` | `prepareDiscountRule` (validate, resolve), `syncDiscountSelections` |
+
+- **`targets` is kept fresh by `revalidateContent`**: any purge of `products` re-resolves the selections after the response
+  (`after()`), and purges prices again only if something changed. `GET /api/cron/discount-selections` does it nightly for
+  rules that move on their own (new, bestseller). A new product write path must purge `products`, as before.
+- The sync writes with `{ _id, updatedAt }` in the filter and never bumps `updatedAt`, so an admin's save always wins.
+- A rule with `targets` and no `productSelection` is an older fixed list. It keeps working, is never synced, and opens on the
+  page as one «محصولات مشخص» rule. No migration.
+- A selection may follow another discount («بر اساس قانون تخفیف»), but not itself and not a rule that follows another.
+- `undefined ≠ null` in PATCH: an unsent field is untouched, `{ active }` alone is a valid edit.
+- **`discount.kind: "amount"` is in EUR** (the engine converts it), `maxAmount` is in Toman.
+- `EventForm`'s preview endpoint is shared, so it accepts `collections.view` or `discounts.view`.
+
+```bash
+npm run test:discount-selection
+```
 
 ### Variant identity
 

@@ -1,8 +1,8 @@
 "use client";
 // components/admin/discounts/DiscountManager.jsx
 import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "react-toastify";
-import DiscountRuleForm from "./DiscountRuleForm";
 import CoachCreditForm from "./CoachCreditForm";
 import DiscountRuleCard from "./DiscountRuleCard";
 import CoachCreditCard from "./CoachCreditCard";
@@ -10,7 +10,13 @@ import CouponForm from "./CouponForm";
 import CouponCard from "./CouponCard";
 import QuantityDiscountForm from "./QuantityDiscountForm";
 import QuantityDiscountCard from "./QuantityDiscountCard";
+import { Percent, Plus, X } from "lucide-react";
 import AdminLoader from "@/components/admin/AdminLoader";
+import Button from "@/components/admin/Button";
+import PageHeader from "@/components/admin/PageHeader";
+import { DISCOUNT_TYPE_LABELS } from "@/lib/discountRuleInput";
+import { matchesSearch } from "@/lib/search";
+import { confirmDelete } from "@/lib/swal";
 import { useAdminPermissions } from "@/components/admin/AdminPermissionProvider";
 import useSWR from "swr";
 
@@ -29,26 +35,15 @@ const DISCOUNT_TTL = { dedupingInterval: 10_000 };
  * (/api/admin/coach-credits با coaches.* گیت شده است، نه discounts.*).
  */
 const TABS = [
-  { id: "discounts", label: "قوانین تخفیف", view: "discounts.view", create: "discounts.create" },
-  { id: "quantity", label: "تخفیف تعدادی", view: "discounts.view", create: "discounts.create" },
-  { id: "coupons", label: "کدهای تخفیف", view: "discounts.view", create: "discounts.create" },
-  { id: "coachCredits", label: "کردیت مربیان", view: "coaches.view", create: "coaches.manageCredits" },
+  { id: "discounts", label: "قوانین تخفیف", view: "discounts.view", create: "discounts.create", newLabel: "تخفیف جدید" },
+  { id: "quantity", label: "تخفیف تعدادی", view: "discounts.view", create: "discounts.create", newLabel: "تخفیف تعدادی جدید", formLabel: "تخفیف تعدادی" },
+  { id: "coupons", label: "کدهای تخفیف", view: "discounts.view", create: "discounts.create", newLabel: "کد تخفیف جدید", formLabel: "کد تخفیف" },
+  { id: "coachCredits", label: "کردیت مربیان", view: "coaches.view", create: "coaches.manageCredits", newLabel: "کردیت جدید", formLabel: "قانون کردیت مربی" },
 ];
-
-const TYPE_LABELS = {
-  product: "محصول",
-  category: "دسته‌بندی",
-  serie: "سری",
-  brand: "برند",
-  global: "همه محصولات",
-  userRole: "نقش کاربر",
-  userLevel: "سطح کاربر",
-  cartValue: "حداقل سبد",
-  variant: "واریانت",
-};
 
 export default function DiscountManager() {
   const { can } = useAdminPermissions();
+  const router = useRouter();
 
   // آرایه قبل از رندر کوتاه می‌شود و تبِ پیش‌فرض از همان فهرست می‌آید، وگرنه
   // ادمینی که فقط «کردیت مربیان» را دارد داخل تبِ قوانین تخفیف می‌افتاد.
@@ -62,9 +57,10 @@ export default function DiscountManager() {
   const [editItem, setEditItem] = useState(null);
   const [filterType, setFilterType] = useState("");
   const [filterActive, setFilterActive] = useState("");
+  const [search, setSearch] = useState("");
 
   // ─── 🟡 تخفیف‌ها و تخفیفِ تعدادی (SWR، فقط تبِ فعال واکشی می‌شود) ───
-  const discountsParams = new URLSearchParams();
+  const discountsParams = new URLSearchParams({ limit: "500" });
   if (filterType) discountsParams.set("type", filterType);
   if (filterActive !== "") discountsParams.set("active", filterActive);
 
@@ -86,7 +82,7 @@ export default function DiscountManager() {
     DISCOUNT_TTL,
   );
 
-  const discounts = discountsData?.rules || [];
+  const discounts = (discountsData?.rules || []).filter((rule) => matchesSearch(search, rule.title, rule.note));
   const quantityDiscounts = quantityData?.items || [];
 
   // ─── 🟡 کدهای تخفیف: قانون‌اند نه موجودی، و بعد از هر تغییر mutate می‌شوند ───
@@ -148,7 +144,7 @@ export default function DiscountManager() {
   };
 
   const handleDelete = async (id, type) => {
-    if (!confirm("آیا مطمئن هستید؟")) return;
+    if (!(await confirmDelete())) return;
     const res = await fetch(`${API_BASE[type]}/${id}`, { method: "DELETE" });
     if (res.ok) {
       toast.success("حذف شد");
@@ -167,213 +163,143 @@ export default function DiscountManager() {
     if (res.ok) {
       toast.success(current ? "غیرفعال شد" : "فعال شد");
       refreshByType(type);
+    } else {
+      const data = await res.json().catch(() => ({}));
+      toast.error(data.error || data.message || "خطا در تغییر وضعیت");
     }
   };
 
+  const closeForm = () => { setShowForm(false); setEditItem(null); };
+  const openEdit = (item) => { setEditItem(item); setShowForm(true); };
+
   const handleFormSuccess = () => {
-    setShowForm(false);
-    setEditItem(null);
-    if (activeTab === "discounts") mutateDiscounts();
-    else if (activeTab === "quantity") mutateQuantity();
+    closeForm();
+    if (activeTab === "quantity") mutateQuantity();
     else if (activeTab === "coupons") mutateCoupons();
     else fetchCoachCredits();
   };
 
+  // قانونِ تخفیف صفحه‌ی خودش را دارد؛ بقیه‌ی تب‌ها فرمِ کوتاه دارند و در پنجره می‌مانند.
+  const handleCreate = () => {
+    if (activeTab === "discounts") router.push("/p-admin/discounts/rules/new");
+    else openEdit(null);
+  };
+
+  const formProps = { initial: editItem, onSuccess: handleFormSuccess, onCancel: closeForm };
+  const filtered = !!(filterType || filterActive || search);
+
   return (
-    <div className="min-h-screen bg-gray-50 p-4 md:p-6" dir="rtl">
-      {/* Header */}
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-800">مدیریت تخفیف‌ها و کردیت</h1>
-        <p className="text-gray-500 text-sm mt-1">
-          تعریف قوانین تخفیف و سیستم کردیت مربیان
-        </p>
-      </div>
+    <div dir="rtl">
+      <PageHeader
+        icon={<Percent size={18} />}
+        title="تخفیف‌ها و کردیت"
+        subtitle="قوانین تخفیف، تخفیف تعدادی، کدهای تخفیف و کردیت مربیان"
+        actions={
+          <>
+            {activeTabMeta && can(activeTabMeta.create) && (
+              <Button icon={<Plus size={16} />} onClick={handleCreate}>{activeTabMeta.newLabel}</Button>
+            )}
+          </>
+        }
+      />
 
-      {/* Tabs */}
-      <div className="flex gap-1 bg-white rounded-xl border border-gray-200 p-1 w-fit mb-6 shadow-sm">
-        {visibleTabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => {
-              setActiveTab(tab.id);
-              setShowForm(false);
-              setEditItem(null);
-            }}
-            className={`px-5 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${
-              activeTab === tab.id
-                ? "bg-[#aa4725] text-white shadow-sm"
-                : "text-gray-600 hover:bg-gray-100"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-        <div className="flex gap-2 flex-wrap">
-          {activeTab === "discounts" && (
-            <>
-              <select
-                value={filterType}
-                onChange={(e) => setFilterType(e.target.value)}
-                className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-[#aa4725]"
-              >
-                <option value="">همه نوع‌ها</option>
-                {Object.entries(TYPE_LABELS).map(([k, v]) => (
-                  <option key={k} value={k}>{v}</option>
-                ))}
-              </select>
-              <select
-                value={filterActive}
-                onChange={(e) => setFilterActive(e.target.value)}
-                className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:border-[#aa4725]"
-              >
-                <option value="">همه وضعیت‌ها</option>
-                <option value="true">فعال</option>
-                <option value="false">غیرفعال</option>
-              </select>
-            </>
-          )}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="a-segmented" role="tablist" aria-label="بخش‌های تخفیف">
+          {visibleTabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              data-active={activeTab === tab.id}
+              onClick={() => { setActiveTab(tab.id); closeForm(); }}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
-        {activeTabMeta && can(activeTabMeta.create) && (
-        <button
-          onClick={() => { setShowForm(true); setEditItem(null); }}
-          className="flex items-center gap-2 bg-[#aa4725] text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-[#8f3a1e] transition-colors shadow-sm"
-        >
-          <span className="text-lg leading-none">+</span>
-          {activeTab === "discounts"
-            ? "تخفیف جدید"
-            : activeTab === "quantity"
-              ? "تخفیف تعدادی جدید"
-              : activeTab === "coupons"
-                ? "کد تخفیف جدید"
-                : "کردیت جدید"}
-        </button>
+
+        {activeTab === "discounts" && (
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="جستجوی عنوان" aria-label="جستجوی قانون تخفیف" className="be-input min-h-9 w-full sm:w-44" />
+            <select value={filterType} onChange={(e) => setFilterType(e.target.value)} aria-label="نوع تخفیف" className="be-input min-h-9 flex-1 sm:flex-none">
+              <option value="">همه نوع‌ها</option>
+              {Object.entries(DISCOUNT_TYPE_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </select>
+            <select value={filterActive} onChange={(e) => setFilterActive(e.target.value)} aria-label="وضعیت" className="be-input min-h-9 flex-1 sm:flex-none">
+              <option value="">همه وضعیت‌ها</option>
+              <option value="true">فعال</option>
+              <option value="false">غیرفعال</option>
+            </select>
+          </div>
         )}
       </div>
 
-      {/* Form Modal */}
       {showForm && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between p-5 border-b border-gray-100">
-              <h2 className="font-bold text-gray-800">
-                {editItem ? "ویرایش" : "ایجاد"}{" "}
-                {activeTab === "discounts"
-                  ? "قانون تخفیف"
-                  : activeTab === "quantity"
-                    ? "تخفیف تعدادی"
-                    : activeTab === "coupons"
-                      ? "کد تخفیف"
-                      : "قانون کردیت مربی"}
-              </h2>
-              <button
-                onClick={() => { setShowForm(false); setEditItem(null); }}
-                className="text-gray-400 hover:text-gray-700 text-xl font-bold w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100"
-              >
-                ×
-              </button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-label={activeTabMeta.formLabel} className="a-card max-h-[90vh] w-full max-w-2xl overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-[var(--admin-border)] px-5 py-4">
+              <h2 className="text-sm font-black text-[var(--admin-text)]">{editItem ? "ویرایش" : "ایجاد"} {activeTabMeta.formLabel}</h2>
+              <button type="button" onClick={closeForm} aria-label="بستن" className="grid h-8 w-8 place-items-center rounded-md text-[var(--admin-text-muted)] hover:bg-[var(--admin-bg)]"><X size={18} /></button>
             </div>
             <div className="p-5">
-              {activeTab === "discounts" ? (
-                <DiscountRuleForm
-                  initial={editItem}
-                  onSuccess={handleFormSuccess}
-                  onCancel={() => { setShowForm(false); setEditItem(null); }}
-                />
-              ) : activeTab === "quantity" ? (
-                <QuantityDiscountForm
-                  initial={editItem}
-                  onSuccess={handleFormSuccess}
-                  onCancel={() => { setShowForm(false); setEditItem(null); }}
-                />
-              ) : activeTab === "coupons" ? (
-                <CouponForm
-                  initial={editItem}
-                  onSuccess={handleFormSuccess}
-                  onCancel={() => { setShowForm(false); setEditItem(null); }}
-                />
-              ) : (
-                <CoachCreditForm
-                  initial={editItem}
-                  onSuccess={handleFormSuccess}
-                  onCancel={() => { setShowForm(false); setEditItem(null); }}
-                />
-              )}
+              {activeTab === "quantity" ? <QuantityDiscountForm {...formProps} />
+                : activeTab === "coupons" ? <CouponForm {...formProps} />
+                : <CoachCreditForm {...formProps} />}
             </div>
           </div>
         </div>
       )}
 
-      {/* Content */}
       {loading ? (
         <AdminLoader />
-      ) : activeTab === "discounts" ? (
-        <div className="grid gap-3">
-          {discounts.length === 0 ? (
-            <EmptyState text="هیچ قانون تخفیفی تعریف نشده است" />
-          ) : (
-            discounts.map((rule) => (
-              <DiscountRuleCard
-                key={rule._id}
-                rule={rule}
-                typeLabels={TYPE_LABELS}
-                onEdit={(item) => { setEditItem(item); setShowForm(true); }}
-                onDelete={(id) => handleDelete(id, "discount")}
-                onToggle={(id, current) => handleToggleActive(id, current, "discount")}
-              />
-            ))
-          )}
-        </div>
-      ) : activeTab === "quantity" ? (
-        <div className="grid gap-3">
-          {quantityDiscounts.length === 0 ? (
-            <EmptyState text="هیچ تخفیف تعدادی‌ای تعریف نشده است — مثلاً «۲ عدد به بالا ۱۰٪ تخفیف»" />
-          ) : (
-            quantityDiscounts.map((item) => (
-              <QuantityDiscountCard
-                key={item._id}
-                item={item}
-                onEdit={(it) => { setEditItem(it); setShowForm(true); }}
-                onDelete={(id) => handleDelete(id, "quantity")}
-                onToggle={(id, current) => handleToggleActive(id, current, "quantity")}
-              />
-            ))
-          )}
-        </div>
-      ) : activeTab === "coupons" ? (
-        <div className="grid gap-3">
-          {coupons.length === 0 ? (
-            <EmptyState text="هیچ کد تخفیفی تعریف نشده است — کاربر این کد را هنگام ثبت سفارش وارد می‌کند" />
-          ) : (
-            coupons.map((coupon) => (
-              <CouponCard
-                key={coupon._id}
-                coupon={coupon}
-                onEdit={(item) => { setEditItem(item); setShowForm(true); }}
-                onDelete={(id) => handleDelete(id, "coupon")}
-                onToggle={(id, current) => handleToggleActive(id, current, "coupon")}
-              />
-            ))
-          )}
-        </div>
       ) : (
         <div className="grid gap-3">
-          {coachCredits.length === 0 ? (
+          {activeTab === "discounts" && (discounts.length === 0 ? (
+            <EmptyState text={filtered ? "قانونی با این جستجو و فیلتر پیدا نشد" : "هنوز قانون تخفیفی ساخته نشده است"} />
+          ) : discounts.map((rule) => (
+            <DiscountRuleCard
+              key={rule._id}
+              rule={rule}
+              onDelete={(id) => handleDelete(id, "discount")}
+              onToggle={(id, current) => handleToggleActive(id, current, "discount")}
+            />
+          )))}
+          {activeTab === "quantity" && (quantityDiscounts.length === 0 ? (
+            <EmptyState text="هیچ تخفیف تعدادی‌ای تعریف نشده است — مثلاً «۲ عدد به بالا ۱۰٪ تخفیف»" />
+          ) : quantityDiscounts.map((item) => (
+            <QuantityDiscountCard
+              key={item._id}
+              item={item}
+              onEdit={openEdit}
+              onDelete={(id) => handleDelete(id, "quantity")}
+              onToggle={(id, current) => handleToggleActive(id, current, "quantity")}
+            />
+          )))}
+          {activeTab === "coupons" && (coupons.length === 0 ? (
+            <EmptyState text="هیچ کد تخفیفی تعریف نشده است — کاربر این کد را هنگام ثبت سفارش وارد می‌کند" />
+          ) : coupons.map((coupon) => (
+            <CouponCard
+              key={coupon._id}
+              coupon={coupon}
+              onEdit={openEdit}
+              onDelete={(id) => handleDelete(id, "coupon")}
+              onToggle={(id, current) => handleToggleActive(id, current, "coupon")}
+            />
+          )))}
+          {activeTab === "coachCredits" && (coachCredits.length === 0 ? (
             <EmptyState text="هیچ قانون کردیتی تعریف نشده است" />
-          ) : (
-            coachCredits.map((rule) => (
-              <CoachCreditCard
-                key={rule._id}
-                rule={rule}
-                onEdit={(item) => { setEditItem(item); setShowForm(true); }}
-                onDelete={(id) => handleDelete(id, "credit")}
-                onToggle={(id, current) => handleToggleActive(id, current, "credit")}
-              />
-            ))
-          )}
+          ) : coachCredits.map((rule) => (
+            <CoachCreditCard
+              key={rule._id}
+              rule={rule}
+              onEdit={openEdit}
+              onDelete={(id) => handleDelete(id, "credit")}
+              onToggle={(id, current) => handleToggleActive(id, current, "credit")}
+            />
+          )))}
         </div>
       )}
     </div>
@@ -382,9 +308,9 @@ export default function DiscountManager() {
 
 function EmptyState({ text }) {
   return (
-    <div className="text-center py-16 text-gray-400">
-      <div className="text-5xl mb-3">🏷️</div>
-      <p>{text}</p>
+    <div className="a-card py-16 text-center text-sm font-bold text-[var(--admin-text-muted)]">
+      <Percent size={28} className="mx-auto mb-3 opacity-40" aria-hidden="true" />
+      {text}
     </div>
   );
 }

@@ -509,6 +509,7 @@ export const AUDIT_ENTITIES = {
       endAt: { label: "پایان", type: "date" },
       priority: { label: "اولویت", type: "number" },
       targets: { label: "هدف‌ها" },
+      productSelection: { label: "قوانین انتخاب محصول" },
     },
   },
 

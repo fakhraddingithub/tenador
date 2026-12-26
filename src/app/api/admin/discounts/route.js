@@ -1,7 +1,7 @@
 // app/api/admin/discounts/route.js
 import connectToDB from "base/configs/db";
 import DiscountRule from "base/models/DiscountRule";
-import { validateDiscountDates } from "@/lib/discountDateValidation";
+import { prepareDiscountRule } from "base/services/discountSelection.service";
 import { revalidateContent } from "@/lib/revalidate";
 import { NextResponse } from "next/server";
 
@@ -41,28 +41,15 @@ export async function POST(req) {
   if (denied) return denied;
 
   await connectToDB();
-  const body = await req.json();
+  const body = (await req.json().catch(() => null)) || {};
 
-  // اعتبارسنجی پایه
-  const required = ["title", "type", "discount"];
-  for (const field of required) {
-    if (!body[field]) {
-      return NextResponse.json({ error: `فیلد ${field} الزامی است` }, { status: 400 });
-    }
+  const { data, fieldErrors } = await prepareDiscountRule(body);
+  if (Object.keys(fieldErrors).length) {
+    return NextResponse.json({ error: Object.values(fieldErrors)[0], fieldErrors }, { status: 400 });
   }
 
-  const { startAt, endAt, error } = validateDiscountDates(body);
-  if (error) return NextResponse.json({ error }, { status: 400 });
-
-  if (body.discount.value <= 0) {
-    return NextResponse.json({ error: "مقدار تخفیف باید بیشتر از صفر باشد" }, { status: 400 });
-  }
-
-  if (body.discount.kind === "percent" && body.discount.value > 100) {
-    return NextResponse.json({ error: "درصد تخفیف نمی‌تواند بیشتر از ۱۰۰ باشد" }, { status: 400 });
-  }
-
-  const rule = await DiscountRule.create({ ...body, startAt, endAt });
+  const { productSelection, ...fields } = data;
+  const rule = await DiscountRule.create({ ...fields, ...(productSelection && { productSelection }) });
   revalidateContent(["products", "events"]);
   return NextResponse.json(rule, { status: 201 });
 }

@@ -12,8 +12,8 @@ import { register } from "node:module";
 import { readFile } from "node:fs/promises";
 
 register("./aliasHooks.mjs", import.meta.url);
-// Next's bundler resolves the extensionless "next/cache"; bare Node ESM does not.
-register("data:text/javascript,export async function resolve(s,c,n){return n(s==='next/cache'?'next/cache.js':s,c)}");
+// Next's bundler resolves the extensionless "next/cache" and "next/server"; bare Node ESM does not.
+register("data:text/javascript,export async function resolve(s,c,n){return n(s==='next/cache'||s==='next/server'?s+'.js':s,c)}");
 
 const { SPORT_PAGES_CDN_TAG } = await import("../src/lib/cdnCacheTags.js");
 const { purgeSportPagesCdn } = await import("@/lib/revalidate");
