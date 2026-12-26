@@ -1,4 +1,5 @@
 import AdminOrderDetailClient from "@/components/admin/orders/AdminOrderDetailClient";
+import OrderNavigator from "@/components/admin/orders/OrderNavigator";
 import MarkNotificationsRead from "@/components/admin/MarkNotificationsRead";
 
 export const metadata = {
@@ -12,7 +13,8 @@ export default async function AdminOrderDetailPage({ params }) {
     <>
       {/* مشاهده‌ی سفارش → اعلان‌های مرتبط (سفارش/پرداخت/کردیت مربی) خوانده می‌شوند */}
       <MarkNotificationsRead filter={{ order: orderId }} />
-      <AdminOrderDetailClient orderId={orderId} />
+      <OrderNavigator orderId={orderId} />
+      <AdminOrderDetailClient key={orderId} orderId={orderId} />
     </>
   );
 }

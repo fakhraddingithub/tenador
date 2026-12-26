@@ -417,7 +417,7 @@ export default function AdminUserDetailsPage() {
             </div>
             {orders.length > 0 ? (
               <OrdersTable rows={rows} renderCode={order => (
-                <Link href={`/p-admin/admin-orders/${order._id}`} prefetch={false}
+                <Link href={`/p-admin/admin-orders/${order._id}?from=user`} prefetch={false}
                   className="hover:underline hover:text-[var(--color-primary)]">
                   {order.trackingCode || "—"}
                 </Link>
@@ -432,7 +432,7 @@ export default function AdminUserDetailsPage() {
             <SectionTitle icon={CreditCard} title="پرداخت‌ها" count={payments.length} />
             {payments.length > 0 ? (
               <PaymentsTable payments={payments} receiptEUR={receiptEUR}
-                onOpenOrder={order => router.push(`/p-admin/admin-orders/${order._id}`)} />
+                onOpenOrder={order => router.push(`/p-admin/admin-orders/${order._id}?from=user`)} />
             ) : (
               <p className="text-xs font-bold text-gray-400 text-center py-6">هیچ پرداختی برای این کاربر ثبت نشده است.</p>
             )}
@@ -442,7 +442,7 @@ export default function AdminUserDetailsPage() {
             <Card>
               <SectionTitle icon={Package} title="اقلام سفارش‌داده‌شده" />
               <UserItems key={user._id} rows={deliveryRows(orders)} renderCode={order => (
-                <Link prefetch={false} className="hover:underline" href={`/p-admin/admin-orders/${order._id}`}>
+                <Link prefetch={false} className="hover:underline" href={`/p-admin/admin-orders/${order._id}?from=user`}>
                   {order.trackingCode || order._id}
                 </Link>
               )} />

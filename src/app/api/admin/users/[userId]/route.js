@@ -125,7 +125,7 @@ export async function GET(req, { params }) {
       .select(
         "trackingCode items subtotalPrice discountAmount couponDiscount totalPrice paymentMethod paymentStatus fulfillmentStatus orderDate createdAt"
       )
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 }) // همان ترتیبِ «قبلی/بعدی» صفحه‌ی سفارش
       .lean();
     if (canViewOrders) {
       query.select("priceEUR paymentsEUR.amount paymentsEUR.confirmedAt paymentsEUR.createdAt paymentsEUR.note paymentsEUR.payment paymentsEUR.installmentCheck");

@@ -658,6 +658,22 @@ approve modal for it, so the real amount, EUR and order status go through the ex
 that modal leaves the receipt pending. Refused (like the customer route) for canceled, PAID or fully covered orders.
 `npm run test:admin-order-receipt`.
 
+### Previous / next on the admin order page
+
+`OrderNavigator` (above the order) moves through the list the order was opened from. The scope is in the URL: `?from=user`
+(that customer's orders, set by the links on `/p-admin/users/[userId]`) or the orders list's own filters and search; with
+neither (a notification, a ticket) it is the whole list. `GET /api/admin/orders/[orderId]/neighbors` (`orders.view`) works
+from the order's **position** in the sort, so an order whose new status left the filter keeps its neighbours.
+
+- The list route and the neighbours share `services/adminOrderList.js` (filter, search, sort). A new list filter goes there
+  and in `OrderNavigator`'s label.
+- The buttons call `router.replace`, not `<Link>`: `NavigationLoader` turns every link click into a `push`, and the browser's
+  Back must return to the list or the user page.
+
+```bash
+npm run test:admin-order-list   # list search + prev/next walked against the real list route
+```
+
 ### Item delivery status in the customer's orders
 
 `GET /api/orders` puts `delivery: { quantity, delivered, inTransit }` on each line and each flow-selected product

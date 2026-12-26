@@ -646,9 +646,14 @@ export default function AdminOrdersClient() {
   const newOrdersCount = orders.filter(isNewOrder).length;
   const unseenCount = orders.filter(isUnseen).length;
 
-  const handleSelectOrder = (order) => {
-    router.push(`/p-admin/admin-orders/${order._id}`);
+  // فیلترهای همین لیست با سفارش می‌روند تا «قبلی/بعدی» صفحه‌ی سفارش روی همین لیست حرکت کند
+  const openOrder = (id) => {
+    const scope = new URLSearchParams(
+      Object.entries(query).filter(([key, value]) => key !== "page" && value && value !== "all")
+    ).toString();
+    router.push(`/p-admin/admin-orders/${id}${scope ? `?${scope}` : ""}`);
   };
+  const handleSelectOrder = (order) => openOrder(order._id);
 
   const handleViewOrder = (order) => setViewOrderId(order._id);
 
@@ -916,7 +921,7 @@ export default function AdminOrdersClient() {
             key={viewOrderId}
             orderId={viewOrderId}
             onClose={() => setViewOrderId(null)}
-            onOpenFull={(id) => { setViewOrderId(null); router.push(`/p-admin/admin-orders/${id}`); }}
+            onOpenFull={(id) => { setViewOrderId(null); openOrder(id); }}
           />
         )}
       </AnimatePresence>

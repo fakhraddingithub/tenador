@@ -19,7 +19,6 @@
  */
 
 import "base/models/registerModels";
-import { buildSearchFilter } from "@/lib/search";
 import { NextResponse } from "next/server";
 import connectToDB from "base/configs/db";
 import Order from "base/models/Order";
@@ -28,6 +27,7 @@ import mongoose from "mongoose";
 import { markAuditHandled } from "@/lib/adminAuditScope";
 import User from "base/models/User";
 import { computeCartPrice } from "base/services/priceEngine";
+import { ORDER_LIST_SORT, orderListFilter, orderSearchStages } from "base/services/adminOrderList";
 import { placeOrder } from "base/services/placeOrder";
 import { validateAdminOrderLine, mapAdminFlowSelection } from "base/services/adminOrderItemFlow";
 
@@ -41,17 +41,7 @@ export async function GET(req) {
     const { searchParams } = new URL(req.url);
     const page = Math.max(1, parseInt(searchParams.get("page") || "1"));
     const limit = Math.min(50, Math.max(5, parseInt(searchParams.get("limit") || "20")));
-    const search = searchParams.get("search")?.trim() || "";
-    const paymentStatus = searchParams.get("paymentStatus") || "all";
-    const fulfillmentStatus = searchParams.get("fulfillmentStatus") || "all";
-    const paymentMethod = searchParams.get("paymentMethod") || "all";
-
-    // ساخت فیلتر
-    const filter = {};
-
-    if (paymentStatus !== "all") filter.paymentStatus = paymentStatus;
-    if (fulfillmentStatus !== "all") filter.fulfillmentStatus = fulfillmentStatus;
-    if (paymentMethod !== "all") filter.paymentMethod = paymentMethod;
+    const { filter, search } = orderListFilter(searchParams);
 
     const skip = (page - 1) * limit;
 
@@ -62,36 +52,10 @@ export async function GET(req) {
     // فقط روی trackingCode جستجو می‌شد، یعنی «۱۲۳۴ رضا» هیچ‌وقت جواب نمی‌داد و
     // دو مسیر خروجیِ متفاوت می‌ساختند (نامِ محصول در یکی نبود).
     if (search) {
-      const matchStage = {};
-      if (paymentStatus !== "all") matchStage.paymentStatus = paymentStatus;
-      if (fulfillmentStatus !== "all") matchStage.fulfillmentStatus = fulfillmentStatus;
-      if (paymentMethod !== "all") matchStage.paymentMethod = paymentMethod;
-
       const pipeline = [
-        { $match: matchStage },
-        {
-          $lookup: {
-            from: "users",
-            localField: "user",
-            foreignField: "_id",
-            as: "userObj",
-            pipeline: [{ $project: { name: 1, lastName: 1, phone: 1, email: 1 } }],
-          },
-        },
-        { $unwind: { path: "$userObj", preserveNullAndEmptyArrays: true } },
-        // هر توکنِ عبارت باید در یکی از این فیلدها بیاید — پس «رضا ۱۲۳۴» هم
-        // کار می‌کند و ترتیبِ «نام خانوادگی نام» هم فرقی ندارد.
-        {
-          $match: buildSearchFilter(search, [
-            "trackingCode",
-            "userObj.name",
-            "userObj.lastName",
-            "userObj.phone",
-            "userObj.email",
-          ]) || {},
-        },
-        // جدیدترین اول؛ _id به‌عنوان tiebreaker تا صفحه‌بندی پایدار بماند
-        { $sort: { createdAt: -1, _id: -1 } },
+        { $match: filter },
+        ...orderSearchStages(search),
+        { $sort: ORDER_LIST_SORT },
       ];
 
       const countPipeline = [...pipeline, { $count: "total" }];
@@ -147,7 +111,7 @@ export async function GET(req) {
           select: "method amount status bankReceipt onlinePayment createdAt",
         })
         .populate("items.product", "name mainImage sku")
-        .sort({ createdAt: -1, _id: -1 }) // جدیدترین اول؛ _id برای صفحه‌بندی پایدار
+        .sort(ORDER_LIST_SORT)
         .skip(skip)
         .limit(limit)
         .lean();

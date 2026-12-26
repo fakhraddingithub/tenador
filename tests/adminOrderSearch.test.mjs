@@ -1,4 +1,4 @@
-// Exercise the actual route's MongoDB pipelines against an isolated database.
+// Exercise the actual list and prev/next routes' MongoDB pipelines against an isolated database.
 // Auth and connection setup are stubbed; no project database is accessed.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -8,7 +8,7 @@ import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import * as search from "../src/lib/search.js";
 
-let server, route, buyer, product;
+let server, route, neighborsRoute, buyer, product;
 let denied = null;
 const User = mongoose.model("User", new mongoose.Schema({ name: String, lastName: String, phone: String, email: String, password: String }));
 const Product = mongoose.model("Product", new mongoose.Schema({ name: String, mainImage: String, sku: String }));
@@ -30,16 +30,28 @@ before(async () => {
     "@/lib/search": search,
     "@/lib/requireAdminPermission": { default: async () => ({ denied }) },
     "next/server": { NextResponse: { json: (body, options = {}) => ({ body, status: options.status || 200 }) } },
+    mongoose: { default: mongoose },
+    // only used by POST (see adminOrderCreate.test.mjs)
+    "@/lib/adminAuditScope": { markAuditHandled() {} },
+    "base/models/User": { default: User },
+    "base/services/priceEngine": { computeCartPrice() {} },
+    "base/services/placeOrder": { placeOrder() {} },
+    "base/services/adminOrderItemFlow": { validateAdminOrderLine() {}, mapAdminFlowSelection() {} },
   };
-  const mod = new vm.SourceTextModule(await readFile(new URL("../src/app/api/admin/orders/route.js", import.meta.url), "utf8"), { context });
-  await mod.link((name) => {
-    assert.ok(deps[name], `Missing dependency: ${name}`);
-    return new vm.SyntheticModule(Object.keys(deps[name]), function () {
-      for (const [key, value] of Object.entries(deps[name])) this.setExport(key, value);
-    }, { context });
-  });
-  await mod.evaluate();
-  route = mod.namespace;
+  const load = async (path) => {
+    const mod = new vm.SourceTextModule(await readFile(new URL(path, import.meta.url), "utf8"), { context });
+    await mod.link((name) => {
+      assert.ok(deps[name], `Missing dependency: ${name}`);
+      return new vm.SyntheticModule(Object.keys(deps[name]), function () {
+        for (const [key, value] of Object.entries(deps[name])) this.setExport(key, value);
+      }, { context });
+    });
+    await mod.evaluate();
+    return mod.namespace;
+  };
+  deps["base/services/adminOrderList"] = await load("../services/adminOrderList.js");
+  route = await load("../src/app/api/admin/orders/route.js");
+  neighborsRoute = await load("../src/app/api/admin/orders/[orderId]/neighbors/route.js");
   buyer = await User.create({ name: "علی", lastName: "کریمی", phone: "09123456789", email: "ali.karimi+shop@example.com", password: "private" });
   product = await Product.create({ name: "راکت تست", sku: "RACKET-1" });
   const base = { user: buyer._id, items: [{ product: product._id, quantity: 1, unitPrice: 1000 }], subtotalPrice: 1000, totalPrice: 1000, paymentMethod: "BANK_RECEIPT", fulfillmentStatus: "WAITING" };
@@ -109,6 +121,80 @@ test("search respects admin authorization", async () => {
   denied = { status: 403 };
   try {
     assert.equal((await get("123456789")).status, 403);
+  } finally {
+    denied = null;
+  }
+});
+
+/* ─── «قبلی / بعدی» صفحه‌ی سفارش ─── */
+
+const neighbors = (id, params = {}) => neighborsRoute.GET(
+  { url: `http://localhost/api/admin/orders/${id}/neighbors?${new URLSearchParams(params)}` },
+  { params: Promise.resolve({ orderId: String(id) }) }
+);
+const ids = (orders) => orders.map((o) => String(o._id));
+
+// Walks the whole list with «بعدی», then back with «قبلی».
+async function walk(start, params) {
+  const down = [String(start)];
+  for (let next; (next = (await neighbors(down.at(-1), params)).body.next);) down.push(String(next._id));
+  const up = [down.at(-1)];
+  for (let previous; (previous = (await neighbors(up.at(-1), params)).body.previous);) up.push(String(previous._id));
+  return { down, up: up.reverse() };
+}
+
+test("prev/next follows exactly the list it was opened from", async (t) => {
+  // identical timestamps: only the _id tiebreaker keeps these in the list's order
+  const tied = await Order.find({ paymentStatus: "UNPAID" }).limit(3).distinct("_id");
+  await Order.collection.updateMany({ _id: { $in: tied } }, { $set: { createdAt: new Date("2026-01-01") } });
+
+  for (const params of [
+    {},
+    { paymentStatus: "UNPAID" },
+    { paymentStatus: "all", fulfillmentStatus: "WAITING", paymentMethod: "BANK_RECEIPT" },
+    { search: "کریمی" },
+    { search: "کریمی", paymentStatus: "UNPAID" },
+  ]) {
+    await t.test(JSON.stringify(params), async () => {
+      const list = ids((await get("", { limit: "50", ...params })).body.orders);
+      assert.ok(list.length > 1);
+      const { down, up } = await walk(list[0], params);
+      assert.deepEqual(down, list);
+      assert.deepEqual(up, list);
+    });
+  }
+});
+
+test("opened from a user page, prev/next stays inside that user's orders", async () => {
+  const mine = ids(await Order.find({ user: buyer._id }).sort({ createdAt: -1, _id: -1 }).lean());
+  assert.ok(mine.length < await Order.countDocuments());
+  const { down, up } = await walk(mine[0], { from: "user" });
+  assert.deepEqual(down, mine);
+  assert.deepEqual(up, mine);
+
+  const other = await Order.findOne({ trackingCode: "987654321" });
+  const alone = (await neighbors(other._id, { from: "user" })).body;
+  assert.equal(alone.previous, null);
+  assert.equal(alone.next, null);
+});
+
+test("an order that left the filter keeps its place in it", async () => {
+  const params = { paymentStatus: "UNPAID", search: "کریمی" };
+  const list = ids((await get("", { limit: "50", ...params })).body.orders);
+  await Order.collection.updateOne({ _id: new mongoose.Types.ObjectId(list[2]) }, { $set: { paymentStatus: "PAID" } });
+  const { body } = await neighbors(list[2], params);
+  assert.equal(String(body.previous._id), list[1]);
+  assert.equal(String(body.next._id), list[3]);
+  assert.ok(body.next.trackingCode);
+  assert.equal(body.next.userObj, undefined);
+});
+
+test("prev/next rejects bad ids, missing orders and unauthorized admins", async () => {
+  assert.equal((await neighbors("nope")).status, 400);
+  assert.equal((await neighbors(new mongoose.Types.ObjectId())).status, 404);
+  denied = { status: 403 };
+  try {
+    assert.equal((await neighbors(product._id)).status, 403);
   } finally {
     denied = null;
   }

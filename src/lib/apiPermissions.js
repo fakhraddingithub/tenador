@@ -190,6 +190,7 @@ export const ADMIN_API_PERMISSIONS = {
     PATCH: "orders.changeStatus",
     DELETE: "orders.delete",
   },
+  "/admin/orders/[orderId]/neighbors": { GET: "orders.view" },
   "/admin/orders/[orderId]/items": {
     POST: "orders.editItems",
     PATCH: "orders.editItems",

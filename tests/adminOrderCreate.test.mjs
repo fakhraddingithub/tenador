@@ -96,7 +96,8 @@ before(async () => {
   const service = await load("../services/placeOrder.js", deps);
   placeOrder = service.placeOrder;
   deps["base/services/placeOrder"] = service;
-  route = await load("../src/app/api/admin/orders/route.js", { ...deps, "@/lib/search": { buildSearchFilter: () => ({}) } });
+  deps["base/services/adminOrderList"] = await load("../services/adminOrderList.js", { ...deps, "@/lib/search": { buildSearchFilter: () => ({}) } });
+  route = await load("../src/app/api/admin/orders/route.js", deps);
 }, { timeout: 180000 });
 
 beforeEach(async () => {
