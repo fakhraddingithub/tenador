@@ -35,6 +35,7 @@ import { makeComboKey } from '@/lib/variantKey';
 import { validateProductVariants } from '@/lib/productVariantValidation';
 import { renameVariantValue } from '@/lib/variantValueOps';
 import { invalidateAdminCache } from '@/lib/adminCache';
+import { DISPLAY_STATUS_OPTIONS, displayStatusFields, displayStatusOf } from '@/lib/outOfStock';
 import {
   TARGET_AUDIENCE_SELECT_OPTIONS,
   filterAttributesByAudience,
@@ -250,6 +251,7 @@ export default function ProductEditPage() {
     label: 'none',
     targetAudience: '',
     isActive: true, // ✨ اضافه شد: مقدار اولیه وضعیت فعال بودن
+    outOfStock: false,
   });
 
   // Variant state — separate for clarity
@@ -367,6 +369,7 @@ export default function ProductEditPage() {
             label: p.label || 'none',
             targetAudience: normalizeTargetAudience(p.targetAudience) || '',
             isActive: p.isActive ?? true, // ✨ اضافه شد: دریافت وضعیت فعلی محصول از دیتابیس
+            outOfStock: p.outOfStock === true,
           };
 
           if (regenDraft) {
@@ -774,6 +777,7 @@ export default function ProductEditPage() {
         label: formData.label,
         targetAudience: formData.targetAudience,
         isActive: formData.isActive, // ✨ اضافه شد: ارسال وضعیت محصول در ریکوئست آپدیت
+        outOfStock: formData.outOfStock,
         // Always send variantOptions so backend can sync
         variantOptions,
         variantDetails: normalizedVariantDetails,
@@ -1084,12 +1088,9 @@ export default function ProductEditPage() {
             name="product-isActive"
             label="وضعیت نمایش محصول"
             disabled={!!regen}
-            value={formData.isActive ? 'true' : 'false'}
-            onChange={e => updateField('isActive', e.target.value === 'true')}
-            options={[
-              { value: 'true', label: 'فعال (نمایش در سایت)' },
-              { value: 'false', label: 'غیرفعال (مخفی در سایت)' },
-            ]}
+            value={displayStatusOf(formData)}
+            onChange={e => setFormData(prev => ({ ...prev, ...displayStatusFields(e.target.value) }))}
+            options={DISPLAY_STATUS_OPTIONS}
           />
         </div>
       </CollapsibleSection>

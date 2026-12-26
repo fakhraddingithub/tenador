@@ -10,6 +10,7 @@ import { formatPriceWithCurrency } from 'base/utils/formatters';
 import { flowSignature } from '@/lib/cart';
 import FlowSelectionsList from '@/components/modules/orderFlow/FlowSelectionsList';
 import VariantSummary from '@/components/order/VariantSummary';
+import UnavailableNote from '@/components/order/UnavailableNote';
 
 const CartItems = ({ items, onUpdateQuantity, onRemoveItem, onRemoveFlowSelection, isLoading }) => {
 
@@ -139,6 +140,8 @@ const CartItems = ({ items, onUpdateQuantity, onRemoveItem, onRemoveFlowSelectio
                   )}
                 </Link>
 
+                <div><UnavailableNote item={item} /></div>
+
                 {/* واریانت — زیر نام محصول */}
                 {variantAttrs && Object.keys(variantAttrs).length > 0 && (
                   <div className="mb-2">
@@ -189,6 +192,7 @@ const CartItems = ({ items, onUpdateQuantity, onRemoveItem, onRemoveFlowSelectio
 
                     <button
                       onClick={() => onUpdateQuantity(item, 1)}
+                      disabled={item.inStock === false}
                       className="w-8 h-8 rounded-lg border border-slate-300 flex items-center justify-center hover:bg-slate-100 transition disabled:opacity-40"
                     >
                       <FiPlus className="w-4 h-4" />

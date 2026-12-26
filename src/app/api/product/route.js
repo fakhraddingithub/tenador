@@ -12,8 +12,9 @@ import "base/models/LimitedEdition";
 import requireAdminPermission from "@/lib/requireAdminPermission";
 import { buildTargetAudienceMatch } from "base/utils/targetAudience";
 import { rankProducts, withProductSearch } from "@/lib/productSearch";
+import { LISTING_SORT, outOfStockLast } from "@/lib/outOfStock";
 
-const ADMIN_LIST_FIELDS = "name slug sku mainImage basePrice isActive order brand sport category serie limitedEdition targetAudience tag color createdAt updatedAt";
+const ADMIN_LIST_FIELDS = "name slug sku mainImage basePrice isActive outOfStock order brand sport category serie limitedEdition targetAudience tag color createdAt updatedAt";
 
 // وقتی کوئریِ جستجو هست، صفحه‌بندی روی نتایجِ *رتبه‌بندی‌شده* انجام می‌شود، پس
 // باید کلِ استخرِ تطابق‌ها یک‌جا خوانده شود. سقف می‌گذاریم تا کوئریِ خیلی عام
@@ -111,7 +112,8 @@ export async function GET(req) {
       })
       .populate('serie', 'name title slug')
       .populate('limitedEdition', 'name title slug')
-      .sort({ order: 1, createdAt: -1 });
+      // پنل ترتیبِ دستی را نشان می‌دهد؛ در سایت ناموجودها آخرند
+      .sort(isAdmin ? { order: 1, createdAt: -1 } : LISTING_SORT);
 
     if (withVariants) productsQuery = productsQuery.populate('variants');
 
@@ -131,7 +133,8 @@ export async function GET(req) {
       isPaginated && !search ? Product.countDocuments(finalQuery) : Promise.resolve(null),
     ]);
 
-    const ranked = search ? rankProducts(search, matched || []) : matched || [];
+    const byRank = search ? rankProducts(search, matched || []) : matched || [];
+    const ranked = isAdmin ? byRank : outOfStockLast(byRank);
     const total = search ? ranked.length : countedTotal;
     const products =
       isPaginated && search

@@ -436,7 +436,7 @@ function QuickViewContent({
           )}
 
           {/* ── تخفیف تعدادی ── */}
-          {hasQuantityTiers && (
+          {hasQuantityTiers && !product.outOfStock && (
             <div className="bg-purple-50/70 border border-purple-100 rounded-lg p-3 space-y-2">
               <p className="text-xs font-bold text-purple-700">
                 تخفیف خرید تعدادی
@@ -512,8 +512,8 @@ function QuickViewContent({
                 )}
               </div>
 
-              {/* تعداد */}
-              <div className="flex items-center bg-gray-100 rounded-lg p-1 border border-gray-200">
+              {/* تعداد — محصولِ ناموجود خریدنی نیست */}
+              {!product.outOfStock && <div className="flex items-center bg-gray-100 rounded-lg p-1 border border-gray-200">
                 <button
                   onClick={() => setQuantity((q) => q + 1)}
                   aria-label="افزایش تعداد"
@@ -532,7 +532,7 @@ function QuickViewContent({
                 >
                   <FaMinus size={11} />
                 </button>
-              </div>
+              </div>}
             </div>
 
             {/* نمایش پیامِ inline بالای دکمه (همان الگوی صفحه‌ی محصول) */}
@@ -552,7 +552,7 @@ function QuickViewContent({
                   false برمی‌گرداند، انیمیشنِ لودینگ/تایید اجرا نمی‌شود.
                   همان کامپوننتِ صفحه‌ی محصول است تا hover/tap/لودینگ/تایید/shimmer یکی باشد. */}
               <div className="flex-[5] flex" ref={addToCartWrapperRef}>
-                <AddToCartButton onAddToCart={handleAddToCart} />
+                <AddToCartButton onAddToCart={handleAddToCart} outOfStock={product.outOfStock} />
               </div>
 
               <button

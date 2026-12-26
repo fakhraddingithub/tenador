@@ -286,6 +286,18 @@ export async function placeOrder(user, body, { admin = false } = {}) {
       return badRequest("هیچ محصول معتبری در سبد خرید یافت نشد");
     }
 
+    // محصولِ «ناموجود» (خودش یا انتخابِ فرایندش) را مشتری نمی‌تواند سفارش دهد؛
+    // سفارشِ دستیِ ادمین تصمیمِ خودِ فروشگاه است و رد نمی‌شود.
+    if (!admin) {
+      const unavailable = priceResult.items
+        .flatMap((i) => [i, ...(i.flowSelections || [])])
+        .find((i) => i.outOfStock);
+      if (unavailable) {
+        const name = unavailable.productName || unavailable.selectedProductName;
+        return badRequest(`محصول "${name}" ناموجود است؛ آن را از سبد خرید حذف کنید`, 409);
+      }
+    }
+
     // پیکربندیِ خدمت باید در لحظه‌ی ثبت هم با تعریفِ فعلی بخواند؛ در غیر این صورت
     // سفارش ثبت نمی‌شود (قیمت/گزینه‌ی نامعتبر هرگز وارد سفارش نمی‌شود).
     if (priceResult.flowConfigErrors?.length) {

@@ -73,7 +73,9 @@ export function generateProductSchema(product, reviewStats) {
 
       price: priceInRial,
 
-      availability: "https://schema.org/InStock",
+      availability: product.outOfStock
+        ? "https://schema.org/OutOfStock"
+        : "https://schema.org/InStock",
 
       itemCondition:
         "https://schema.org/NewCondition",

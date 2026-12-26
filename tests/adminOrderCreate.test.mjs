@@ -242,3 +242,27 @@ test("the customer's own checkout keeps its rules: a receipt and a full installm
   assert.equal((await placeOrder(user, { ...body, receiptImageUrls: ["https://ik.example/r.png"] })).status, 201);
   assert.deepEqual(await counts(), [1, 1, 0]);
 });
+
+test("out-of-stock products: the customer is refused before any write, the admin may still order them", async () => {
+  const data = await seed();
+  const user = { userId: String(data.customer._id), role: "user" };
+  const { userId, ...body } = data.body;
+  const paid = { ...body, receiptImageUrls: ["https://ik.example/r.png"] };
+  await Product.updateOne({ _id: data.shoe._id }, { $set: { outOfStock: true } });
+
+  const refused = await placeOrder(user, paid);
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.message, /کفش.*ناموجود/);
+
+  // The same product picked inside another product's order flow is refused too.
+  const flow = await placeOrder(user, { ...paid, items: [{ productId: String(data.racket._id), quantity: 1, flowSelections: [
+    { nodeId: "extra", nodeType: "category", selectedProductId: String(data.shoe._id), selectedVariantId: String(data.variant._id) },
+  ] }] });
+  assert.equal(flow.status, 409);
+  assert.match(flow.body.message, /کفش.*ناموجود/);
+  assert.deepEqual(await counts(), [0, 0, 0]);
+
+  assert.equal((await placeOrder(user, { ...paid, items: [data.body.items[0]] })).status, 201);
+  assert.equal((await post(data.body)).status, 201);
+  assert.deepEqual(await counts(), [2, 1, 0]);
+});

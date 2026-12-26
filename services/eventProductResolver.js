@@ -22,6 +22,7 @@ import Variant from "base/models/Variant";
 import DiscountRule from "base/models/DiscountRule";
 import { getCachedRate } from "@/lib/Exchangerate";
 import { attachListingPrices } from "base/services/priceEngine";
+import { outOfStockLast } from "@/lib/outOfStock";
 import { productMatchesAttrFilters } from "@/lib/attributeFilters";
 import { isColorAttribute } from "@/lib/colorMatch";
 
@@ -434,7 +435,8 @@ export async function resolveEventProducts(productSelection = {}) {
   const parsedLimit = parseInt(limit, 10);
   const safeLimit =
     parsedLimit === 0 ? 0 : Math.min(Math.max(parsedLimit || 24, 1), 200);
-  const sort = { [sortBy]: sortOrder === "desc" ? -1 : 1 };
+  // Out-of-stock products always come last, before the limit cuts the list.
+  const sort = { outOfStock: 1, [sortBy]: sortOrder === "desc" ? -1 : 1 };
 
   // A hand-arranged product must survive the limit — if the admin drags an item
   // up from below the cut-off it has to reach the page. So when a manual order
@@ -443,8 +445,8 @@ export async function resolveEventProducts(productSelection = {}) {
   // query runs untouched.
   let pageIds = null;
   if (Array.isArray(manualOrder) && manualOrder.length) {
-    const idDocs = await Product.find(query).sort(sort).select("_id").lean();
-    pageIds = applyManualOrder(idDocs, manualOrder)
+    const idDocs = await Product.find(query).sort(sort).select("_id outOfStock").lean();
+    pageIds = outOfStockLast(applyManualOrder(idDocs, manualOrder))
       .slice(0, safeLimit || idDocs.length)
       .map((d) => String(d._id));
   }

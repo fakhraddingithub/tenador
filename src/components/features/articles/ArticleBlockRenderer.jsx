@@ -22,6 +22,7 @@ import MergedSliderNav from "@/components/features/articles/MergedSliderNav";
 import ImageSliderControls from "@/components/features/articles/ImageSliderControls";
 import { imageBlockItems, imageShadeLayer } from "@/lib/articleImageBlock";
 import { siteHref } from "@/lib/siteHref";
+import { outOfStockLast } from "@/lib/outOfStock";
 import { ICON_LOGO_PADDING, ICON_LOGO_RADIUS, iconLogoBox } from "@/lib/entityImages";
 import { FULL_BLEED_BLOCK_TYPES, IMAGE_SLIDER_DELAY, IMAGE_SLIDER_HEIGHT, REVIEW_SLIDER_HEADING, blockChildren, blockHoldsBlocks, flattenArticleBlocks, imageOverlayChildren, imageSliderChildren, isMergedBlock, mergedChildren, sanitizeMergedGrid } from "@/lib/articleBlockTypes";
 
@@ -572,7 +573,7 @@ export default function ArticleBlockRenderer({ blocks = [], entities, preview = 
     if (block.type === "faq") return <section key={block.id} className={blockSection} style={v.spacing || undefined}><div className="space-y-3">{(data.items || []).filter((item) => item.question).map((item, index) => <details key={index} className="group rounded-[var(--radius)] border border-gray-200 bg-white p-5" style={merge(v.background && { backgroundColor: v.background }, v.accent && { borderColor: v.accent })}><summary className="cursor-pointer list-none font-bold text-gray-900" style={v.text ? { color: v.text } : undefined}>{item.question}</summary><RichParagraph className="mt-4 border-t border-gray-100 pt-4 leading-8 text-gray-600" style={merge(v.text && { color: v.text }, item.answerAlign && { textAlign: item.answerAlign })} html={item.answerHtml} text={item.answer} /></details>)}</div></section>;
     if (block.type === "productCard") {
       // محصولِ نو با کارتِ محصول، آگهیِ دست‌دوم با کارتِ دست‌دوم — همان کارت‌های سایت.
-      const products = ordered(data.product, maps.products);
+      const products = outOfStockLast(ordered(data.product, maps.products));
       const used = products.length ? [] : ordered(data.usedProduct, maps.usedProducts);
       if (!products.length && !used.length) return null;
       return <section key={block.id} className={blockSection} style={v.spacing || undefined}>

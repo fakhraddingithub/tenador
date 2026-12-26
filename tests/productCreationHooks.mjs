@@ -23,6 +23,8 @@ export async function load(url, context, next) {
   }
   if (path.endsWith('/src/app/api/product/[productId]/route.js')) {
     return { ...result, source: stubRequestInfrastructure(result.source)
+      .replace('import { purgeSportPagesCdn, revalidateContent } from "@/lib/revalidate";',
+        'const revalidateContent = () => {}; const purgeSportPagesCdn = async () => { globalThis.cdnPurges = (globalThis.cdnPurges || 0) + 1; };')
       .replace('import { resolveAdminContext } from "@/lib/adminContext";',
         'const resolveAdminContext = async () => null;') };
   }

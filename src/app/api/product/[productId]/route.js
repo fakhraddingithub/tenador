@@ -12,7 +12,8 @@ import Variant from "base/models/Variant";
 import "base/models/LimitedEdition";
 
 import { resolveAdminContext } from "@/lib/adminContext";
-import { revalidateContent } from "@/lib/revalidate";
+import { purgeSportPagesCdn, revalidateContent } from "@/lib/revalidate";
+import { displayStatusOf } from "@/lib/outOfStock";
 import {
   planVariantReconciliation,
   applyVariantWrites,
@@ -146,6 +147,7 @@ export async function PUT(request, { params }) {
       label,
       targetAudience,
       isActive, // ✨ اضافه شد: دریافت وضعیت فعال/غیرفعال از فرانت‌اند
+      outOfStock,
       variantOptions,
       variantDetails,
       selectedCombos, // آرایه‌ی کلیدِ ترکیب‌های انتخاب‌شده برای ساخت (اختیاری)
@@ -331,6 +333,7 @@ export async function PUT(request, { params }) {
     // بی‌صاحب در دیتابیس جا می‌گذاشت — نه در product.variants بودند، نه حذف
     // می‌شدند — و در صفحهٔ واریانت‌های محصول به‌عنوان واریانتِ واقعی دیده می‌شدند.
     let missing = false;
+    let statusChanged = false;
 
     await Product.db.transaction(async (session) => {
       const doc = await Product.findById(productId).session(session);
@@ -402,7 +405,10 @@ export async function PUT(request, { params }) {
       if (sent("targetAudience")) doc.targetAudience = normalizedTargetAudience;
 
       // ✨ اگر isActive فرستاده شده بود مقدار را به‌روزرسانی کن، در غیر این صورت مقدار قبلی حفظ می‌شود
+      const statusBefore = displayStatusOf(doc);
       if (typeof isActive === "boolean") doc.isActive = isActive;
+      if (typeof outOfStock === "boolean") doc.outOfStock = outOfStock;
+      statusChanged = displayStatusOf(doc) !== statusBefore;
 
       // ترتیبِ آرایه از ترتیبِ ترکیب‌های فرم می‌آید تا نمایشِ واریانت‌ها پایدار بماند
       if (variantPlan) {
@@ -436,6 +442,8 @@ export async function PUT(request, { params }) {
       .lean();
 
     revalidateContent(["products", "navbar"]);
+    // صفحه‌های /[sport]/… یک ساعت روی CDN می‌مانند؛ کارتِ ناموجود/غیرفعال نباید منتظرش بماند
+    if (statusChanged) await purgeSportPagesCdn();
 
     return NextResponse.json(
       {

@@ -6,9 +6,9 @@ function dataset(model, permission, title, path, fields, note = '') {
 
 export const DATASETS = {
   products: dataset('Product', 'products.view', 'محصولات', '/p-admin/admin-products', {
-    name: 'text', sku: 'text', slug: 'text', basePrice: 'number', isActive: 'boolean',
+    name: 'text', sku: 'text', slug: 'text', basePrice: 'number', isActive: 'boolean', outOfStock: 'boolean',
     brand: 'id', category: 'id', sport: 'id',
-  }, 'basePrice is base Toman, not final sale price. No inventory field. Creator is in activity tool.'),
+  }, 'basePrice is base Toman, not final sale price. outOfStock is true or absent (shown on site, not buyable). No inventory count field. Creator is in activity tool.'),
   orders: dataset('Order', 'orders.view', 'سفارش‌ها', '/p-admin/admin-orders', {
     trackingCode: 'text', user: 'id', totalPrice: 'number', paymentStatus: 'text',
     fulfillmentStatus: 'text', paymentMethod: 'text', subtotalPrice: 'number', discountAmount: 'number', couponDiscount: 'number', walletPaid: 'number', priceEUR: 'number', orderDate: 'date',

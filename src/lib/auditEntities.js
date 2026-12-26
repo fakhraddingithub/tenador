@@ -298,6 +298,7 @@ export const AUDIT_ENTITIES = {
       name: { label: "نام" },
       basePrice: { label: "قیمت پایه", type: "price" },
       isActive: { label: "فعال", type: "bool" },
+      outOfStock: { label: "ناموجود", type: "bool" },
       sku: { label: "کد کالا" },
       slug: { label: "نشانی" },
       label: { label: "برچسب" },

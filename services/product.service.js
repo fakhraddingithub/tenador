@@ -11,6 +11,7 @@ import Variant from "base/models/Variant";
 import SiteSetting from "base/models/SiteSetting";
 import { getCachedRate } from "@/lib/Exchangerate";
 import { attachListingPrices } from "base/services/priceEngine";
+import { outOfStockLast } from "@/lib/outOfStock";
 import { getProductListingPage } from "base/services/productListing.service";
 import { TARGET_AUDIENCE, buildTargetAudienceMatch, filterAttributesByAudience } from "base/utils/targetAudience";
 import {
@@ -64,7 +65,7 @@ export const getHomeProducts = unstable_cache(
 
     // فقط ۲۰ محصول اخیر را می‌گیریم و از همان‌ها دو لیست ۱۰‌تایی می‌سازیم
     const products = await Product.find({ isActive: true })
-      .sort({ createdAt: -1 })
+      .sort({ outOfStock: 1, createdAt: -1 })
       .limit(20)
       .populate("brand", CARD_BRAND_FIELDS)
       .populate("category", CARD_CATEGORY_FIELDS)
@@ -85,7 +86,7 @@ export const getHomeProducts = unstable_cache(
 
 /**
  * فهرستِ مرتب و قیمت‌خورده‌ی محصولات یک اسلایدر را از روی آرایه‌ی شناسه‌ها می‌سازد.
- * فقط محصولاتِ فعال برگردانده می‌شوند و ترتیبِ ذخیره‌شده دقیقاً حفظ می‌شود.
+ * فقط محصولاتِ فعال برگردانده می‌شوند و ترتیبِ ذخیره‌شده دقیقاً حفظ می‌شود؛ ناموجودها آخر.
  * اگر هیچ شناسه‌ای پیکربندی نشده باشد، null برمی‌گرداند تا فراخواننده به منطقِ
  * پیش‌فرض برگردد (بدون رگرسیون پیش از پیکربندی توسط ادمین).
  */
@@ -103,7 +104,7 @@ async function buildSliderList(ids, rate) {
   const ordered = ids.map((id) => byId.get(String(id))).filter(Boolean);
   if (ordered.length === 0) return null;
 
-  return attachListingPrices(ordered, rate);
+  return attachListingPrices(outOfStockLast(ordered), rate);
 }
 
 /**
@@ -132,7 +133,7 @@ export const getHomeSliderProducts = unstable_cache(
     // ── منطقِ پیش‌فرض برای اسلایدرهای پیکربندی‌نشده (همان رفتارِ getHomeProducts) ──
     if (!bestSellers || !offers) {
       const recent = await Product.find({ isActive: true })
-        .sort({ createdAt: -1 })
+        .sort({ outOfStock: 1, createdAt: -1 })
         .limit(20)
         .populate("brand", CARD_BRAND_FIELDS)
         .populate("category", CARD_CATEGORY_FIELDS)

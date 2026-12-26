@@ -9,7 +9,7 @@ import useWishlist from "@/hooks/useWishlist";
 import ProductCardTitle from "./ProductCardTitle";
 
 export default function ProductCard({ product, rate, onQuickView, onQuickViewIntent, overlay = null, campaignBadge = null }) {
-  const { mainImage, name, slug, basePrice, label } = product;
+  const { mainImage, name, slug, basePrice, label, outOfStock } = product;
   const { isWishlisted, toggle: toggleWishlist, isLoading: wishlistLoading } = useWishlist(product);
 
   // ── قیمت‌ها از سرور می‌آیند (attachListingPrices) — دیگر هیچ درخواست price-API
@@ -51,8 +51,18 @@ export default function ProductCard({ product, rate, onQuickView, onQuickViewInt
   const badgeShape = { clipPath: "polygon(0 0, 100% 0, 100% 100%, 0 100%, 20% 50%)" };
 
   return (
-    <div className="group relative bg-white border border-gray-200 rounded-[6px] transition-all duration-500 hover:shadow-[0_20px_40px_rgba(0,0,0,0.1)] hover:-translate-y-1 overflow-hidden h-full flex flex-col">
-      <Link href={`/products/${slug}`} aria-label={name} className="absolute inset-0 z-0" />
+    // ناموجود: همان ظاهرِ کارتِ فروخته‌شده‌ی دست دوم (UsedProductCard)
+    <div className={`relative bg-white border border-gray-200 rounded-[6px] overflow-hidden h-full flex flex-col ${outOfStock
+      ? "after:absolute after:inset-0 after:z-30 after:bg-white/45 after:pointer-events-none"
+      : "group transition-all duration-500 hover:shadow-[0_20px_40px_rgba(0,0,0,0.1)] hover:-translate-y-1"
+    }`}>
+      <Link href={`/products/${slug}`} aria-label={outOfStock ? `${name}، ناموجود` : name} className="absolute inset-0 z-0" />
+
+      {outOfStock && (
+        <span className="pointer-events-none absolute top-3 right-0 z-40 rounded-l-md bg-gray-800 px-3 py-1 text-xs font-bold text-white">
+          ناموجود
+        </span>
+      )}
 
       {/* اسلات اختیاری روکش (ربان/استیکر/بج رویداد) — صفحات معمولی چیزی پاس نمی‌دهند */}
       {overlay}
@@ -65,7 +75,7 @@ export default function ProductCard({ product, rate, onQuickView, onQuickViewInt
 
       {/* Badges — لبه‌ی راستِ همه‌ی بج‌ها روی لبه‌ی راستِ کارت قفل می‌شود؛
           dir=rtl + items-start یعنی inline-start = سمت راست (مستقل از طول متن) */}
-      <div dir="rtl" className="absolute top-4 right-0 z-20 flex flex-col gap-1 items-start">
+      {!outOfStock && <div dir="rtl" className="absolute top-4 right-0 z-20 flex flex-col gap-1 items-start">
         {/* بج کمپین — دقیقاً همان استایلِ بج‌های تخفیف/محدود (همان clip-path و کلاس‌ها)؛
             فقط متن و رنگ از داده‌ی کمپین (cardCustomization.badge) خوانده می‌شود. */}
         {campaignBadge?.text && (
@@ -102,7 +112,7 @@ export default function ProductCard({ product, rate, onQuickView, onQuickViewInt
             {labelMap[label].text}
           </div>
         )}
-      </div>
+      </div>}
 
       {/* تصویر */}
       <Link href={`/products/${slug}`} className="relative w-full aspect-square bg-[#fcfcfc] overflow-hidden">

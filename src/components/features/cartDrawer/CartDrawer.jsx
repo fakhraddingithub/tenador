@@ -29,6 +29,7 @@ import FlowSelectionsList from '@/components/modules/orderFlow/FlowSelectionsLis
 import { useUser } from '@/components/features/auth/UserContext';
 import StockReminderToast from '@/components/order/StockReminderToast';
 import VariantSummary from '@/components/order/VariantSummary';
+import UnavailableNote from '@/components/order/UnavailableNote';
 
 const splitName = (text) => {
     const match = text.match(/[a-zA-Z\(].*/);
@@ -167,6 +168,7 @@ export default function CartDrawer({ isOpen, onClose }) {
 
     // ─── محاسبه تعداد کل ───
     const totalItems = items.reduce((sum, i) => sum + i.quantity, 0);
+    const hasUnavailable = items.some((i) => i.inStock === false);
 
     // ۲. handleCheckout را اینطور تغییر بده
     const handleCheckout = () => {
@@ -268,6 +270,8 @@ export default function CartDrawer({ isOpen, onClose }) {
                                                         </Link>
                                                     );
                                                 })()}
+
+                                                <UnavailableNote item={item} />
 
                                                 {/* ویژگی‌های واریانت */}
                                                 {item.variant && Object.keys(item.variant.attributes || {}).length > 0 && (
@@ -410,7 +414,8 @@ export default function CartDrawer({ isOpen, onClose }) {
 
                         <button
                             onClick={handleCheckout}
-                            className="w-full bg-[#aa4725] text-white py-3 rounded-lg font-bold text-lg hover:bg-[#8a3719] transition-colors shadow-lg hover:shadow-xl"
+                            disabled={hasUnavailable}
+                            className="w-full bg-[#aa4725] text-white py-3 rounded-lg font-bold text-lg hover:bg-[#8a3719] transition-colors shadow-lg hover:shadow-xl disabled:bg-gray-300 disabled:shadow-none disabled:cursor-not-allowed"
                         >
                             تکمیل خرید
                         </button>

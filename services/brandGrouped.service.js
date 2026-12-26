@@ -42,6 +42,7 @@ import { resolveSerieSportContent } from "@/lib/serieSportContent";
 import { applyProductSportVisibility } from "base/services/categorySportVisibility.service";
 import { andMongoFilters } from "base/utils/categorySportVisibility";
 import { withProductSearch } from "@/lib/productSearch";
+import { LISTING_SORT } from "@/lib/outOfStock";
 import {
   LISTING_FIELDS,
   POPULATES,
@@ -501,7 +502,7 @@ async function _getBrandGroupedSections(params) {
   // ارسالِ سندِ کاملِ محصول (که longDescription و همه‌ی فیلدهای صفحه‌ی جزئیات را
   // در هر کارت تکرار می‌کرد).
   const listingQuery = (filter, skip, take) => {
-    let q = Product.find(filter).select(LISTING_FIELDS).sort({ order: 1, createdAt: -1 });
+    let q = Product.find(filter).select(LISTING_FIELDS).sort(LISTING_SORT);
     for (const populate of POPULATES) q = q.populate(populate);
     return q.skip(skip).limit(take).lean();
   };

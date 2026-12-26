@@ -215,8 +215,8 @@ export async function POST(request) {
           // کالای دست دوم تک‌نسخه است و فقط در صورت available بودن قابل سفارش است
           inStock = up.status === "available";
         } else if (p) {
-          // محصولات نو همیشه قابل سفارش هستند (مفهوم موجودی حذف شده)
-          inStock = true;
+          // موجودیِ عددی نداریم؛ فقط وضعیتِ «ناموجود»ِ خودِ محصول یا محصولِ انتخاب‌شده در فرایند
+          inStock = !p.outOfStock && !flowSelectionsEnriched.some((sel) => sel.outOfStock);
         }
 
         return {

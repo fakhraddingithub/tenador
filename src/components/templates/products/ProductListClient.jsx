@@ -8,6 +8,7 @@ import FilterSidebar, { categoryInSports } from "./FilterSidebar";
 import SearchBar from "./SearchBar";
 import useFilterScrollAnchor from "@/hooks/useFilterScrollAnchor";
 import useDeferredProducts from "@/hooks/useDeferredProducts";
+import { outOfStockLast } from "@/lib/outOfStock";
 import { getListingPriceToman } from "@/components/features/filters/PriceRangeFilter";
 import {
   buildAttributeMeta,
@@ -42,7 +43,7 @@ export default function ProductListClient({ products: initialProducts, totalResu
   const { loadedOffset } = main;
   const isLoadingMore = main.isLoadingMore || kids.isLoadingMore;
   const products = useMemo(
-    () => (kidsSelected ? [...main.products, ...kids.products] : main.products),
+    () => (kidsSelected ? outOfStockLast([...main.products, ...kids.products]) : main.products),
     [kidsSelected, main.products, kids.products],
   );
 

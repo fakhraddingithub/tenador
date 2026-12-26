@@ -213,6 +213,28 @@ reports through `handleApiError` like everything else.
 npm run test:product-creation   # create + edit, real replica set, real schemas and hooks
 ```
 
+### Product display status: فعال / ناموجود / غیرفعال
+
+«ناموجود» is `isActive: true` + `outOfStock: true` (`src/lib/outOfStock.js`), so every `isActive: true` filter is untouched. The
+product stays on the site with the sold second-hand card's look, its button (page and quick view) is a disabled «ناموجود»,
+and it is **last in every storefront list**.
+
+- **Only `true` is ever stored** (setter in `models/Product.js` unsets anything else). Mongo sorts missing < false < true, so a
+  stored `false` would sort products saved after this feature behind the older ones.
+- A list ordered by the database sorts with `LISTING_SORT`; one ordered in memory (curated ids, wishlist, search rank) goes through
+  `outOfStockLast()`, **before** any slice. A new list must do one of the two, and select `outOfStock` for its cards. Panel lists
+  keep the manual order.
+- The match tools (`/match`) leave these products out: they recommend only a few items.
+- Buying is refused on the server: `/api/cart/products` returns `inStock: false` (also when a flow-selected product is out of
+  stock), every cart view blocks checkout, and `placeOrder` answers 409. Admin-created orders (`{ admin: true }`) are allowed.
+- The five listing indexes carry `outOfStock`; run `npm run ensure:indexes` after deploying.
+
+```bash
+npm run test:out-of-stock       # mapping, order, list wiring
+npm run test:product-creation   # stored by create/edit, sort against real mongo
+npm run test:admin-order-create # customer refused, admin allowed
+```
+
 ### Public product payload
 
 Whatever a storefront service returns is serialized into the page's HTML, so a bare `.populate("category")` or
@@ -890,7 +912,8 @@ npm run test:mini-articles
   `revalidatePath`/`revalidateTag` cannot reach the CDN copy — a saved article kept showing the old content.
   They now carry one constant tag (`src/lib/cdnCacheTags.js`) and every mini-article write awaits
   `purgeSportPagesCdn()` (`@vercel/functions`; a no-op outside Vercel). The root brand page `/wilson` is not
-  CDN-cached. Other admin edits that show on sport pages (products, brand titles) still wait out the hour.
+  CDN-cached. Changing a product's display status purges it too (product `PUT`, only when the status really changed); other
+  admin edits that show on sport pages (product prices and texts, brand titles) still wait out the hour.
 
 **Brand brochure** (`Brand.brochure = { status, blocks, updatedAt }`, also `select: false`) is the block content that
 *replaces* the brand page. The root brand route reads it first (`getPublishedBrandBrochure`, one indexed query that

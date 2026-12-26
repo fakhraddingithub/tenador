@@ -27,6 +27,7 @@ const OrderActions = ({
   onProceed,           // () => void — هدایت به صفحه پرداخت
   walletAmount = 0,
   walletInvalid = false,
+  hasUnavailable = false, // خطی از سبد «ناموجود» است
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [description, setDescription] = useState('');
@@ -45,6 +46,10 @@ const OrderActions = ({
     if (walletInvalid) { toast.error('مبلغ کیف پول را بررسی کنید'); return false; }
     if (!cartItems?.length) {
       toast.error('سبد خرید شما خالی است');
+      return false;
+    }
+    if (hasUnavailable) {
+      toast.error('محصول ناموجود را از سبد خرید حذف کنید');
       return false;
     }
     if (!selectedAddress) {
@@ -123,7 +128,7 @@ const OrderActions = ({
   };
 
   const isReady =
-    cartItems?.length > 0 && selectedAddress && selectedPaymentMethod && !walletInvalid;
+    cartItems?.length > 0 && !hasUnavailable && selectedAddress && selectedPaymentMethod && !walletInvalid;
 
   return (
     <aside
@@ -169,7 +174,7 @@ const OrderActions = ({
         "
       >
         {[
-          { ok: cartItems?.length > 0, label: `سبد خرید (${cartItems?.length || 'خالی'})`, index: '۱' },
+          { ok: cartItems?.length > 0 && !hasUnavailable, label: `سبد خرید (${cartItems?.length || 'خالی'})`, index: '۱' },
           { ok: !!selectedAddress,      label: 'آدرس تحویل',                               index: '۲' },
           { ok: !!selectedPaymentMethod,label: 'روش پرداخت',                               index: '۳' },
         ].map((item, i) => (
@@ -224,7 +229,9 @@ const OrderActions = ({
 
       {!isReady && (
         <p className="text-center text-xs text-slate-400">
-          برای ادامه، تمام مراحل بالا باید تکمیل شوند
+          {hasUnavailable
+            ? 'محصول ناموجود را از سبد خرید حذف کنید'
+            : 'برای ادامه، تمام مراحل بالا باید تکمیل شوند'}
         </p>
       )}
     </aside>

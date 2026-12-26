@@ -429,3 +429,37 @@ test('edit: an absent map keeps the stored texts, {} clears them, deselecting an
   assert.equal((await put(product._id, { customTabTitles: {}, customTabDescriptions: {} })).status, 200);
   assert.deepEqual(await textsOf(product._id), []);
 });
+
+test('display status «ناموجود» is stored by create and edit, cleared again, and sorts last', async () => {
+  const { LISTING_SORT } = await import('../src/lib/outOfStock.js');
+  const stored = (id) => Product.collection.findOne({ _id: new mongoose.Types.ObjectId(String(id)) });
+  const extra = { variantOptions: { size: ['42'] }, basePrice: 100, isActive: true };
+
+  const response = await POST({ json: async () => ({ ...data('oos-create'), ...extra, outOfStock: true }) });
+  assert.equal(response.status, 201);
+  const id = (await response.json()).product._id;
+  assert.equal((await stored(id)).outOfStock, true);
+  assert.equal((await stored(id)).isActive, true);
+
+  // Only a real status change purges the sport pages from the CDN.
+  globalThis.cdnPurges = 0;
+  // A request that is not about the status leaves it alone; false removes the key.
+  assert.equal((await put(id, { shortDescription: 'x' })).status, 200);
+  assert.equal((await put(id, { isActive: true, outOfStock: true })).status, 200);
+  assert.equal(globalThis.cdnPurges, 0);
+  assert.equal((await stored(id)).outOfStock, true);
+  assert.equal((await put(id, { outOfStock: false })).status, 200);
+  assert.equal('outOfStock' in (await stored(id)), false);
+  assert.equal((await put(id, { outOfStock: true })).status, 200);
+  assert.equal(globalThis.cdnPurges, 2);
+  assert.equal((await put(id, { isActive: false })).status, 200);
+  assert.equal((await put(id, { isActive: true })).status, 200);
+  assert.equal(globalThis.cdnPurges, 4);
+
+  const other = await POST({ json: async () => ({ ...data('oos-other'), ...extra, outOfStock: false, order: 999 }) });
+  const otherId = (await other.json()).product._id;
+  assert.equal('outOfStock' in (await stored(otherId)), false);
+  await Product.collection.updateOne({ _id: new mongoose.Types.ObjectId(id) }, { $set: { order: 0 } });
+  const listed = await Product.find({ _id: { $in: [id, otherId] } }).sort(LISTING_SORT).select('_id').lean();
+  assert.deepEqual(listed.map((p) => String(p._id)), [otherId, id]);
+});

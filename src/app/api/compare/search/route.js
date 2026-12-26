@@ -5,6 +5,7 @@ import connectToDB from 'base/configs/db'; // مسیر اتصال به دیتا�
 import Product from 'base/models/Product';  // مدل محصول شما
 import Category from 'base/models/Category'; // مدل دسته بندی شما
 import { rankProducts, withProductSearch } from '@/lib/productSearch';
+import { outOfStockLast } from '@/lib/outOfStock';
 
 // چند برابرِ سقفِ نمایش واکشی می‌شود تا رتبه‌بندی روی یک استخرِ معنادار انجام
 // شود، نه روی ۵ تای اولِ تصادفیِ دیتابیس.
@@ -37,7 +38,7 @@ export async function GET(request) {
 
     // واکشی سریع محصولات به همراه اطلاعات دسته بندی (برای ساختار شاخص ها)
     const products = await Product.find(query)
-      .select('slug mainImage category technicalStats name color sku tag brand serie')
+      .select('slug mainImage category technicalStats name color sku tag brand serie outOfStock')
       .populate({
         path: 'category',
         select: 'title technicalStats sport additionalSports',
@@ -48,7 +49,7 @@ export async function GET(request) {
       .limit(CANDIDATE_LIMIT)
       .lean(); // lean برای سرعت بالا (خروجی json خالص)
 
-      const sanitizedProducts = rankProducts(q, products)
+      const sanitizedProducts = outOfStockLast(rankProducts(q, products))
         .slice(0, RESULT_LIMIT)
         .map(p => ({
           ...p,

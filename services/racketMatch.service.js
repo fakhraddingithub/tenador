@@ -51,7 +51,8 @@ async function loadCatalog(sportSlug, categorySlug, normalizeSpecs) {
     .lean();
   if (!category) return null;
 
-  const products = await Product.find({ category: category._id, isActive: true })
+  // ابزارِ پیشنهاد فقط سه محصول نشان می‌دهد؛ چیزی که نمی‌شود خرید پیشنهاد نمی‌شود
+  const products = await Product.find({ category: category._id, isActive: true, outOfStock: { $ne: true } })
     .select("name slug mainImage basePrice label attributes technicalStats brand serie category")
     .populate("brand", "title name icon")
     .populate("variants", "attributes price stock sku")

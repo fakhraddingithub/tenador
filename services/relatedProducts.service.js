@@ -4,6 +4,7 @@ import connectToDB from "base/configs/db";
 import Product from "base/models/Product";
 import Serie from "base/models/Serie";
 import { attachListingPrices } from "base/services/priceEngine";
+import { outOfStockLast } from "@/lib/outOfStock";
 import { hasMatchableStats, normalizedProductTags, rankRelatedProducts, selectComplementaryProducts } from "@/lib/relatedProducts";
 import { CARD_BRAND_FIELDS, CARD_CATEGORY_FIELDS } from "@/lib/publicProductFields";
 
@@ -64,7 +65,7 @@ const getRelatedSelection = unstable_cache(
 
     return JSON.parse(JSON.stringify({
       mode: selection.mode,
-      products: ids.map((id) => byId.get(String(id))).filter(Boolean),
+      products: outOfStockLast(ids.map((id) => byId.get(String(id))).filter(Boolean)),
     }));
   },
   ["related-products-3-similar-5-complementary-v3"],

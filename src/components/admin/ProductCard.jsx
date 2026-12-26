@@ -5,6 +5,9 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { FaEdit, FaTrash, FaImage } from 'react-icons/fa';
 import { useAdminPermissions } from '@/components/admin/AdminPermissionProvider';
+import { displayStatusOf } from '@/lib/outOfStock';
+
+const STATUS_BADGES = { outOfStock: 'ناموجود', inactive: 'غیرفعال' };
 
 /**
  * کارت محصول (پنل ادمین) — نسخهٔ فاز ۱
@@ -21,6 +24,7 @@ export default function ProductCard({ product, onEdit, onDelete }) {
   // گیتِ اکشن‌ها یک‌جا در همین کارتِ مشترک — سه فهرستِ مصرف‌کننده خودشان
   // چیزی اضافه نمی‌کنند و نمی‌توانند از قلم بیندازند.
   const { can } = useAdminPermissions();
+  const statusBadge = STATUS_BADGES[displayStatusOf({ isActive: product.isActive !== false, outOfStock: product.outOfStock })];
   const canEdit = can('products.edit');
   const canDelete = can('products.delete');
 
@@ -52,6 +56,12 @@ export default function ProductCard({ product, onEdit, onDelete }) {
     >
       {/* لینک سراسری کارت → صفحهٔ محصول در سایت (مثل کارت محصولِ سایت) */}
       {slug && <Link href={`/products/${slug}`} className="absolute inset-0 z-10" />}
+
+      {statusBadge && (
+        <span className="pointer-events-none absolute top-3 right-0 z-20 rounded-l-md bg-gray-800 px-3 py-1 text-xs font-bold text-white">
+          {statusBadge}
+        </span>
+      )}
 
       {/* بج برند (سمت چپ‌بالا) — اختیاری */}
       {brand?.icon && (

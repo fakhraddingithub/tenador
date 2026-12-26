@@ -106,7 +106,7 @@ export function articleSchemas(article, products = []) {
       image: product.mainImage ? [absoluteArticleUrl(product.mainImage)] : undefined,
       description: product.longDescription || undefined, sku: product.sku || undefined,
       brand: product.brand ? { "@type": "Brand", name: product.brand.title || product.brand.name } : undefined,
-      offers: { "@type": "Offer", url: absoluteArticleUrl(`products/${product.slug}`), priceCurrency: "IRR", price: String(Math.round(Number(product.finalPriceToman ?? product.basePriceToman ?? product.basePrice ?? 0) * 10)), availability: "https://schema.org/InStock", itemCondition: "https://schema.org/NewCondition" },
+      offers: { "@type": "Offer", url: absoluteArticleUrl(`products/${product.slug}`), priceCurrency: "IRR", price: String(Math.round(Number(product.finalPriceToman ?? product.basePriceToman ?? product.basePrice ?? 0) * 10)), availability: `https://schema.org/${product.outOfStock ? "OutOfStock" : "InStock"}`, itemCondition: "https://schema.org/NewCondition" },
     });
   }
   return schemas;

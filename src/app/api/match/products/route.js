@@ -14,7 +14,7 @@ export async function GET(request) {
       return NextResponse.json({ error: "شناسه دسته‌بندی الزامی است" }, { status: 400 });
     }
 
-    const products = await Product.find({ category: categoryId, isActive: true })
+    const products = await Product.find({ category: categoryId, isActive: true, outOfStock: { $ne: true } })
       .select("name slug mainImage basePrice technicalStats")
       .lean();
 

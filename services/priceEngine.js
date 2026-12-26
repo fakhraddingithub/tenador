@@ -545,7 +545,7 @@ export async function buildFlowAddonResolver(cartItems, productMap, rate) {
   const [addonProducts, addonVariants, orderFlows] = await Promise.all([
     addonProductIds.size
       ? Product.find({ _id: { $in: [...addonProductIds] } })
-          .select("_id name mainImage basePrice")
+          .select("_id name mainImage basePrice outOfStock")
           .lean()
       : Promise.resolve([]),
     addonVariantIds.size
@@ -625,6 +625,7 @@ export async function buildFlowAddonResolver(cartItems, productMap, rate) {
           selectedProductImage: ap?.mainImage ?? sel.selectedProductImage ?? null,
           selectedVariantLabel: sel.selectedVariantLabel ?? null,
           addonToman: toman,
+          ...(ap?.outOfStock ? { outOfStock: true } : {}),
         });
       }
     }
@@ -819,6 +820,7 @@ export async function computeCartPrice(cartItems, user = null, couponCode = null
         lineTotalToman: lineTotal,
         appliedRules,
         itemType:      "product",
+        ...(p.outOfStock ? { outOfStock: true } : {}),
         categoryId:    (p.category?._id ?? p.category)?.toString() ?? null,
         brandId:       (p.brand?._id ?? p.brand)?.toString() ?? null,
         serieId:       (p.serie?._id ?? p.serie)?.toString() ?? null,

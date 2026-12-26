@@ -290,8 +290,8 @@ const ProductInfo = ({ product, selectedVariant, onVariantChange, onSelectionCha
         />
       )}
 
-      {/* ── Quantity Selector with Discount Tiers ── */}
-      <div className="space-y-4">
+      {/* ── Quantity Selector with Discount Tiers — محصولِ ناموجود خریدنی نیست ── */}
+      {!product.outOfStock && <div className="space-y-4">
         <div className="flex items-center justify-between">
           <p className="text-sm font-semibold text-gray-700">تعداد</p>
           {hasQuantityTiers && (
@@ -478,7 +478,7 @@ const ProductInfo = ({ product, selectedVariant, onVariantChange, onSelectionCha
             </div>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* CTA Section */}
       <div className="mt-4">
@@ -497,7 +497,7 @@ const ProductInfo = ({ product, selectedVariant, onVariantChange, onSelectionCha
           <div className="flex-1" ref={addToCartWrapperRef}>
             {/* دکمه همیشه فعال است؛ اگر ویژگی‌ای انتخاب نشده باشد، هنگام کلیک
                 پیامِ inline بالای دکمه نمایش داده می‌شود (handleAddToCart) */}
-            <AddToCartButton onAddToCart={handleAddToCart} />
+            <AddToCartButton onAddToCart={handleAddToCart} outOfStock={product.outOfStock} />
           </div>
           <WishlistButton product={product} />
         </div>

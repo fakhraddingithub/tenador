@@ -4,6 +4,7 @@ import connectToDB from "base/configs/db";
 import Product from "base/models/Product";
 import { getCachedRate } from "@/lib/Exchangerate";
 import { LISTING_CATEGORY_FIELDS } from "@/lib/publicProductFields";
+import { LISTING_SORT } from "@/lib/outOfStock";
 import { attachListingPrices } from "base/services/priceEngine";
 import {
   TARGET_AUDIENCE_VALUES,
@@ -25,6 +26,7 @@ export const LISTING_FIELDS = [
   "name", "slug", "shortDescription", "basePrice", "label", "mainImage",
   "gallery", "brand", "sport", "athlete", "category", "serie", "limitedEdition",
   "attributes", "variantMeta", "variants", "order", "targetAudience",
+  "outOfStock",
 ].join(" ");
 
 export const POPULATES = [
@@ -88,7 +90,7 @@ export async function getProductListingPage({ filter = {}, offset = 0, limit = S
 
   let productsQuery = Product.find(effectiveFilter)
     .select(LISTING_FIELDS)
-    .sort({ order: 1, createdAt: -1 })
+    .sort(LISTING_SORT)
     .skip(safeOffset)
     .limit(safeLimit)
     .lean();

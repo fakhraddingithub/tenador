@@ -26,6 +26,7 @@ import {
 } from '@/lib/cart'
 import FlowSelectionsList from '@/components/modules/orderFlow/FlowSelectionsList'
 import VariantSummary from '@/components/order/VariantSummary'
+import UnavailableNote from '@/components/order/UnavailableNote'
 
 const CartModule = () => {
   const [cart, setCart] = useState([])
@@ -199,6 +200,8 @@ const CartModule = () => {
                   {item.product?.name || 'محصول'}
                 </p>
 
+                <UnavailableNote item={item} />
+
                 {item.variant && (
                   <VariantSummary
                     attributes={item.variant.attributes}
@@ -292,12 +295,14 @@ const CartModule = () => {
 
             <button
               onClick={() => router.push('/p-user/signOrder')}
+              disabled={cart.some((item) => item.inStock === false)}
               className="
                 flex w-full items-center justify-center gap-2
                 rounded-[var(--radius)]
                 bg-[hsl(var(--primary))]
                 py-2.5 text-sm text-white
                 hover:bg-[hsl(var(--primary)/0.9)]
+                disabled:cursor-not-allowed disabled:opacity-40
               "
             >
               <FaCreditCard className="text-xs" />

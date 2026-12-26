@@ -81,6 +81,22 @@ export default function ProductSlider({
   const scope = (base) => (isolated ? `${base} ${base}-${instance}` : base);
   const select = (base) => `.${isolated ? `${base}-${instance}` : base}`;
 
+  // ناموجودها بعد از همه می‌آیند، حتی بعد از آگهی‌های دست‌دوم
+  const productSlide = (product, index) => (
+    <SwiperSlide key={product._id || index} className="h-auto pb-12">
+      <div className="h-full hover:-translate-y-1.5 transition-transform duration-500">
+        <ProductCard
+          product={product}
+          rate={rate}
+          isWishlisted={product.isWishlisted}
+          onQuickView={() => openQuickView(product)}
+          onQuickViewIntent={preloadQuickView}
+          onToggleWishlist={() => onToggleWishlist?.(product)}
+        />
+      </div>
+    </SwiperSlide>
+  );
+
   const openQuickView = (product) => {
     setSelectedProduct(product);
 
@@ -163,20 +179,7 @@ export default function ProductSlider({
             }}
             className="overflow-hidden"
           >
-            {products.map((product, index) => (
-              <SwiperSlide key={product._id || index} className="h-auto pb-12">
-                <div className="h-full hover:-translate-y-1.5 transition-transform duration-500">
-                  <ProductCard
-                    product={product}
-                    rate={rate}
-                    isWishlisted={product.isWishlisted}
-                    onQuickView={() => openQuickView(product)}
-                    onQuickViewIntent={preloadQuickView}
-                    onToggleWishlist={() => onToggleWishlist?.(product)}
-                  />
-                </div>
-              </SwiperSlide>
-            ))}
+            {products.filter((product) => !product.outOfStock).map(productSlide)}
             {usedProducts.map((product, index) => (
               <SwiperSlide key={`used-${product._id || index}`} className="h-auto pb-12">
                 <div className="h-full hover:-translate-y-1.5 transition-transform duration-500">
@@ -184,6 +187,7 @@ export default function ProductSlider({
                 </div>
               </SwiperSlide>
             ))}
+            {products.filter((product) => product.outOfStock).map(productSlide)}
           </Swiper>
 
           {/* بخش زیر اسلایدر: پیجینیشن و دکمه کاتالوگ */}

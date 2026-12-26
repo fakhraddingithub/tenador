@@ -32,7 +32,7 @@ export function useOrderFlowCart() {
 
   const requestAddToCart = useCallback(
     async ({ product, quantity = 1, variantId = null, onAdded }) => {
-      if (!product?._id) return;
+      if (!product?._id || product.outOfStock) return;
 
       const categoryId = getCategoryId(product);
       let flow = null;

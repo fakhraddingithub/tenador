@@ -22,6 +22,7 @@ import { applyProductSportVisibility } from "base/services/categorySportVisibili
 import { buildStorefrontAudienceMatch } from "base/utils/targetAudience";
 import { LISTING_FIELDS, POPULATES } from "base/services/productListing.service";
 import { withProductSearch } from "@/lib/productSearch";
+import { LISTING_SORT } from "@/lib/outOfStock";
 
 const DIRECT_KEY = "__direct__";
 
@@ -303,7 +304,7 @@ async function _getSerieGroupedSections(params) {
 
   // پروجکشن + populateهای باریکِ قراردادِ productListing.service
   const listingQuery = (filter) => {
-    let q = Product.find(filter).select(LISTING_FIELDS).sort({ order: 1, createdAt: -1 });
+    let q = Product.find(filter).select(LISTING_FIELDS).sort(LISTING_SORT);
     for (const populate of POPULATES) q = q.populate(populate);
     return q.lean();
   };

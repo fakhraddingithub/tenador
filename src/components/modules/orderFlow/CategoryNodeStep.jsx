@@ -477,9 +477,12 @@ export default function CategoryNodeStep({
                   key={p._id}
                   layoutId={`flow-card-${p._id}`}
                   type="button"
+                  disabled={p.outOfStock}
                   onClick={(e) => handleSelectProduct(p, e)}
                   className={`relative text-right rounded-[6px] border p-1.5 transition-colors flex flex-col ${
-                    selected
+                    p.outOfStock
+                      ? "border-gray-200 opacity-55 cursor-not-allowed"
+                      : selected
                       ? "border-[#aa4725] bg-[#ffbf00]/10"
                       : "border-gray-200 hover:border-[#aa4725]/60 hover:bg-gray-50"
                   }`}
@@ -497,6 +500,11 @@ export default function CategoryNodeStep({
                       <div className="w-full h-full flex items-center justify-center text-gray-300">
                         <FiTag className="w-5 h-5" />
                       </div>
+                    )}
+                    {p.outOfStock && (
+                      <span className="absolute top-1 right-0 rounded-l-md bg-gray-800 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        ناموجود
+                      </span>
                     )}
                     {selected && (
                       <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#aa4725] flex items-center justify-center">

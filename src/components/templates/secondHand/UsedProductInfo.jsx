@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useSyncExternalStore } from "react";
-import { FiShield, FiTag, FiX } from "react-icons/fi";
+import { FiShield, FiTag } from "react-icons/fi";
 import VerifiedBadge from "@/components/ui/VerifiedBadge";
 import ProductHeader from "@/components/templates/product/ProductHeader";
 import AddToCartButton from "@/components/templates/product/AddToCartButton";
@@ -219,14 +219,7 @@ const UsedProductInfo = ({ product }) => {
       )}
 
       {isSold && (
-        <button
-          type="button"
-          disabled
-          className="w-full h-[52px] flex items-center justify-center gap-2 rounded-[6px] bg-gray-100 text-gray-600 font-bold text-sm cursor-not-allowed"
-        >
-          <FiX size={16} aria-hidden="true" />
-          ناموجود
-        </button>
+        <AddToCartButton outOfStock />
       )}
 
       {isReserved && (

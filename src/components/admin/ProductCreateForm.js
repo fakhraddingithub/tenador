@@ -20,6 +20,7 @@ import { makeComboKey } from '@/lib/variantKey';
 import { validateProductVariants } from '@/lib/productVariantValidation';
 import { renameVariantValue } from '@/lib/variantValueOps';
 import { invalidateAdminCache } from '@/lib/adminCache';
+import { DISPLAY_STATUS_OPTIONS, displayStatusFields, displayStatusOf } from '@/lib/outOfStock';
 import {
   TARGET_AUDIENCE_SELECT_OPTIONS,
   filterAttributesByAudience,
@@ -727,12 +728,9 @@ export default function ProductCreateForm({ initialData = {}, categoryId = '' })
 
         <Select
           label="وضعیت نمایش محصول"
-          value={formData.isActive ? 'true' : 'false'}
-          onChange={e => updateField('isActive', e.target.value === 'true')}
-          options={[
-            { value: 'true', label: 'فعال (نمایش در سایت)' },
-            { value: 'false', label: 'غیرفعال (مخفی در سایت)' },
-          ]}
+          value={displayStatusOf(formData)}
+          onChange={e => setFormData(prev => ({ ...prev, ...displayStatusFields(e.target.value) }))}
+          options={DISPLAY_STATUS_OPTIONS}
         />
       </div>
 

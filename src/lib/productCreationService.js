@@ -62,6 +62,7 @@ export async function createProduct(body, { reservedProductId, onCommitted } = {
       label,
       targetAudience,
       isActive, // ✨ اضافه شد: دریافت وضعیت فعال بودن از فرانت‌اند
+      outOfStock,
       variantOptions,
       variantDetails,
       selectedCombos, // آرایه‌ی کلیدِ ترکیب‌های انتخاب‌شده برای ساخت (اختیاری)
@@ -232,6 +233,7 @@ export async function createProduct(body, { reservedProductId, onCommitted } = {
       label: label || "none",
       targetAudience: normalizedTargetAudience,
       isActive: isActive !== undefined ? isActive : true, // ✨ اضافه شد: اگر ارسال نشود به صورت پیش‌فرض true خواهد بود
+      outOfStock,
     };
 
     const variants = variantValidation.combinations.map((combo) => {

@@ -7,6 +7,7 @@ import { verifyToken } from 'base/utils/auth';
 import { getCachedRate } from "@/lib/Exchangerate";
 import { CARD_BRAND_FIELDS, CARD_CATEGORY_FIELDS } from "@/lib/publicProductFields";
 import { attachListingPrices } from "base/services/priceEngine";
+import { outOfStockLast } from "@/lib/outOfStock";
 import mongoose from "mongoose";
 
 export async function GET() {
@@ -42,7 +43,7 @@ export async function GET() {
     const byId = new Map(products.map((product) => [String(product._id), product]));
     const ordered = user.wishlist.map((id) => byId.get(String(id))).filter(Boolean);
     const rate = await getCachedRate();
-    const wishlist = await attachListingPrices(ordered, rate);
+    const wishlist = await attachListingPrices(outOfStockLast(ordered), rate);
 
     return NextResponse.json({ wishlist });
   } catch (error) {

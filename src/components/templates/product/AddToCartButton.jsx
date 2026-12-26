@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { FiShoppingCart, FiCheck, FiLoader, FiTrash2 } from "react-icons/fi";
+import { FiShoppingCart, FiCheck, FiLoader, FiTrash2, FiX } from "react-icons/fi";
 import { motion, AnimatePresence } from "framer-motion";
 
-const AddToCartButton = ({ onAddToCart, inCart = false, disabled = false }) => {
+const AddToCartButton = ({ onAddToCart, inCart = false, disabled = false, outOfStock = false }) => {
   const [isAdded,   setIsAdded]   = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -29,6 +29,19 @@ const AddToCartButton = ({ onAddToCart, inCart = false, disabled = false }) => {
     setIsAdded(true);
     setTimeout(() => setIsAdded(false), 2000);
   };
+
+  if (outOfStock) {
+    return (
+      <button
+        type="button"
+        disabled
+        className="w-full h-[52px] flex items-center justify-center gap-2 rounded-[6px] bg-gray-100 text-gray-600 font-bold text-sm cursor-not-allowed"
+      >
+        <FiX size={16} aria-hidden="true" />
+        ناموجود
+      </button>
+    );
+  }
 
   // رنگ پس‌زمینه بر اساس وضعیت
   const bgColor = disabled

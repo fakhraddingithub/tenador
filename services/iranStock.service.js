@@ -23,6 +23,7 @@ import { NOT_RESERVED } from "@/lib/trackingReservation";
 import { buildVariantSnapshot } from "@/lib/variantImages";
 import { LISTING_FIELDS, POPULATES } from "base/services/productListing.service";
 import { attachListingPrices } from "base/services/priceEngine";
+import { outOfStockLast } from "@/lib/outOfStock";
 import { getCachedRate, eurToToman } from "@/lib/Exchangerate";
 
 async function iranWarehouses() {
@@ -113,7 +114,7 @@ async function loadIranStockProducts() {
     return toUsedItem(u, base, eurToToman(u.price, rate), cardByCategory.get(String(base.category?._id)));
   });
 
-  return JSON.parse(JSON.stringify(mergeUsedAfterBase(withStock, usedItems)));
+  return JSON.parse(JSON.stringify(outOfStockLast(mergeUsedAfterBase(withStock, usedItems))));
 }
 
 /** کارتِ کالای دست‌دوم (همان شکلِ صفحه‌ی دست‌دوم) + فیلدهای فیلترِ محصولِ پایه + موجودیِ ۱ */

@@ -183,6 +183,7 @@ const OrderPage = () => {
                   flowSelections: i.flowSelections ?? [],
                 }))}
                 finalTotalToman={payable}
+                hasUnavailable={cartItems.some((i) => i.inStock === false)}
                 walletAmount={walletAmount}
                 walletInvalid={walletInvalid || isCartLoading}
                 selectedAddress={selectedAddress}
