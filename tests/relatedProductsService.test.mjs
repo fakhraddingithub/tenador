@@ -45,7 +45,7 @@ async function loadService(source, candidates = [], details = [], fail = false, 
     }, { context });
   });
   await module.evaluate();
-  return { run: module.namespace.getRelatedProducts, calls };
+  return { run: module.namespace.getRelatedProducts, similar: module.namespace.getSimilarProducts, calls };
 }
 
 test("service scopes technical candidates, excludes inactive/current products, preserves rank after hydration and prices in EUR", async () => {
@@ -104,8 +104,10 @@ test("service returns 3 matches then 5 diverse complements, enforcing sport/bran
     _id: `extra${i}`, category, serie: "blade", brand: "wilson", sport: "tennis",
   }));
   const details = [...complements, ...similar].reverse().map((p) => ({ ...p, basePrice: 10 }));
-  const { run, calls } = await loadService(source, similar, details, false, complements, [{ _id: "blade" }]);
+  const { run, similar: runSimilar, calls } = await loadService(source, similar, details, false, complements, [{ _id: "blade" }]);
   const result = await run("source", 10);
+  assert.deepEqual(Array.from(await runSimilar("source", 10), (p) => [p._id, p.finalPriceToman]),
+    [["match0", 100], ["match1", 100], ["match2", 100]]);
   assert.deepEqual(Array.from(result.products, (p) => p._id),
     ["match0", "match1", "match2", "extra0", "extra3", "extra4", "extra5", "extra1"]);
   const filter = calls.find(([kind, filter]) => kind === "find" && filter.brand)[1];
@@ -120,7 +122,8 @@ test("missing technical stats AND tags still returns complements from the series
   const source = { _id: "source", category: { _id: "rackets" }, brand: "legacy-brand", sport: "tennis",
     serie: { _id: "blade", brand: "wilson" } };
   const complement = { _id: "bag", category: "bags", brand: "wilson", sport: "tennis", serie: "blade", basePrice: 10 };
-  const { run, calls } = await loadService(source, [], [complement], false, [complement], [{ _id: "blade" }]);
+  const { run, similar, calls } = await loadService(source, [], [complement], false, [complement], [{ _id: "blade" }]);
+  assert.equal((await similar("source", 10)).length, 0); // a complement is never offered as similar
   assert.deepEqual(Array.from((await run("source", 10)).products, (p) => p._id), ["bag"]);
   assert.equal(calls.find(([kind]) => kind === "find")[1].brand, "wilson");
 });

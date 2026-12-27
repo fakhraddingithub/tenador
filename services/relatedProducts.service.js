@@ -17,7 +17,7 @@ const getRelatedSelection = unstable_cache(
       .populate("serie", "brand parentSerie")
       .lean();
 
-    if (!source) return { mode: "tags", products: [] };
+    if (!source) return { mode: "tags", products: [], similarIds: [] };
     const technical = hasMatchableStats(source);
     const canMatch = technical || normalizedProductTags(source.tag).size > 0;
     const brand = source.serie?.brand || source.brand;
@@ -52,7 +52,7 @@ const getRelatedSelection = unstable_cache(
     const selection = rankRelatedProducts(source, candidates);
     const complementary = selectComplementaryProducts(source, complements, series, selection.products);
     const ids = [...selection.products, ...complementary].map((product) => product._id);
-    if (!ids.length) return { mode: selection.mode, products: [] };
+    if (!ids.length) return { mode: selection.mode, products: [], similarIds: [] };
 
     // Same populated card/quick-view payload as the home sliders. Keep EUR
     // base/variant prices intact; attachListingPrices adds the Toman fields.
@@ -66,9 +66,10 @@ const getRelatedSelection = unstable_cache(
     return JSON.parse(JSON.stringify({
       mode: selection.mode,
       products: outOfStockLast(ids.map((id) => byId.get(String(id))).filter(Boolean)),
+      similarIds: selection.products.map((product) => String(product._id)),
     }));
   },
-  ["related-products-3-similar-5-complementary-v3"],
+  ["related-products-3-similar-5-complementary-v4"],
   { revalidate: 300, tags: ["products", "categories", "brands", "series", "sports"] },
 );
 
@@ -78,4 +79,12 @@ export async function getRelatedProducts(productId, rate) {
   // Pricing is outside the selection cache so rate/discount updates apply.
   const products = await attachListingPrices(selection.products, rate);
   return { ...selection, products: JSON.parse(JSON.stringify(products)) };
+}
+
+/** Only the (up to 3) similar products of the selection above, without the complementary ones. */
+export async function getSimilarProducts(productId, rate) {
+  const { products, similarIds } = await getRelatedSelection(String(productId));
+  const similar = products.filter((product) => similarIds.includes(product._id));
+  if (!similar.length) return [];
+  return JSON.parse(JSON.stringify(await attachListingPrices(similar, rate)));
 }

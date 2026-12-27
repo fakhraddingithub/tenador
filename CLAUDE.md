@@ -277,10 +277,13 @@ and it is **last in every storefront list**.
 - The match tools (`/match`) leave these products out: they recommend only a few items.
 - Buying is refused on the server: `/api/cart/products` returns `inStock: false` (also when a flow-selected product is out of
   stock), every cart view blocks checkout, and `placeOrder` answers 409. Admin-created orders (`{ admin: true }`) are allowed.
+- **«پیشنهادهای مشابه»** (`SimilarSuggestions.jsx`) sits right above the tabs of an out-of-stock product only: the ≤3 *similar*
+  products of the «محصولات مرتبط» slider (`getSimilarProducts`, never its complementary ones), then this product's own available
+  second-hand listings (`services/usedListings.service.js`, uncached: an order changes a listing without purging any tag).
 - The five listing indexes carry `outOfStock`; run `npm run ensure:indexes` after deploying.
 
 ```bash
-npm run test:out-of-stock       # mapping, order, list wiring
+npm run test:out-of-stock       # mapping, order, list wiring, second-hand suggestions
 npm run test:product-creation   # stored by create/edit, sort against real mongo
 npm run test:admin-order-create # customer refused, admin allowed
 ```

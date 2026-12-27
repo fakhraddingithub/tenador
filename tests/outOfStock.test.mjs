@@ -38,3 +38,10 @@ test("both purchase buttons and the cart know the status", () => {
   }
   assert.match(read("src/app/api/cart/products/route.js"), /inStock = !p\.outOfStock/);
 });
+
+test("only an out-of-stock product page gets «پیشنهادهای مشابه», right above the tabs", () => {
+  assert.match(
+    read("src/components/templates/product/ProductTemplate.jsx"),
+    /<ProductClientSection[\s\S]*product\.outOfStock \? \([\s\S]*<SimilarSuggestions[^>]*\/>[\s\S]*\) : null\}[\s\S]*<ProductTabs/,
+  );
+});

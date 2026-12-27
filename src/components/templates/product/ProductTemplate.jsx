@@ -5,6 +5,7 @@ import ProductTabs from "./ProductTabs";
 import ProductShare from "./ProductShare";
 import ProductExploreNav from "./ProductExploreNav";
 import RelatedProducts from "./RelatedProducts";
+import SimilarSuggestions from "./SimilarSuggestions";
 import ProductAssurance from "./ProductAssurance";
 import ProductAthletes from "./ProductAthletes";
 import mobileTabStyles from "./MobileProductTabs.module.css";
@@ -22,7 +23,18 @@ const ProductTemplate = ({ product, reviewsPromise, rate }) => {
         <div className="container mx-auto px-4 pt-6 sm:pt-8 md:pt-12 lg:px-8">
           {/* Gallery + Info — coupled via client state */}
           <ProductClientSection product={product} />
+        </div>
+      </div>
 
+      {/* بیرون از ستونِ محتوا تا کارت‌ها هم‌اندازه‌ی «محصولات مرتبط» باشند */}
+      {product.outOfStock ? (
+        <Suspense fallback={null}>
+          <SimilarSuggestions productId={product._id} rate={rate} />
+        </Suspense>
+      ) : null}
+
+      <div className="max-w-7xl mx-auto px-4">
+        <div className="container mx-auto px-4 lg:px-8">
           {/* Tabs */}
           <div className="mt-10 sm:mt-12 md:mt-16">
             <ProductTabs
