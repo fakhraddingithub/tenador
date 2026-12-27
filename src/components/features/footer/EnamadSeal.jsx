@@ -27,8 +27,10 @@ export default function EnamadSeal() {
           استعلام اینماد
         </span>
       )}
+      {/* Keep lazy: eNamad can take a minute to answer, and an eager image holds the tab spinner that long. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
+        loading="lazy"
         src={`https://trustseal.enamad.ir/logo.aspx?${sealQuery}`}
         data-skip-site-fallback=""
         referrerPolicy="origin"
