@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import swc from "next/dist/build/swc/index.js";
+import * as orderEurRecalc from "../services/orderEurRecalc.js";
 
 const source = await readFile(new URL("../src/components/admin/orders/AdminOrdersClient.jsx", import.meta.url), "utf8");
 await swc.loadBindings();
@@ -47,10 +48,14 @@ function harness() {
     react: hooks, "react/jsx-runtime": { jsx, jsxs: jsx },
     "next/navigation": { useRouter: () => ({ push() {} }) },
     "react-toastify": { toast: { error: (e) => errors.push(e) } },
-    "framer-motion": { motion: { div: "div" }, AnimatePresence: "presence" },
+    "framer-motion": { motion: { div: "div", tr: "tr" }, AnimatePresence: "presence" },
     "lucide-react": new Proxy({}, { get: (_, key) => key }),
     "@/lib/couponLabel": {}, "@/components/order/OrderFlowSelectionsView": {},
-    "base/utils/userName": {},
+    "base/utils/userName": { getUserFullName: () => "" },
+    "./UndeliveredItemsModal": {}, "next/link": {},
+    "@/components/admin/AdminPermissionProvider": { useAdminPermissions: () => ({ can: () => false }) },
+    "@/components/order/OrderTables": { Euro: "euro" },
+    "base/services/orderEurRecalc": orderEurRecalc,
   };
   const context = vm.createContext({
     exports: {}, URLSearchParams, AbortController,
@@ -76,9 +81,18 @@ function harness() {
     draft(value) { find(tree, (n) => n.type === "input").props.onChange({ target: { value } }); render(); },
     submit() { find(tree, (n) => n.type === "form").props.onSubmit({ preventDefault() {} }); render(); },
     page(value) { find(tree, (n) => n.type === "button" && n.props.children === new Intl.NumberFormat("fa-IR").format(value)).props.onClick(); render(); },
-    async respond(index, trackingCode) {
-      requests[index].resolve({ ok: true, json: async () => ({ orders: [{ _id: trackingCode, trackingCode }], stats: null, pagination: { page: 1, totalPages: 3, total: 50 } }) });
+    async respond(index, trackingCode, fields) {
+      requests[index].resolve({ ok: true, json: async () => ({ orders: [{ _id: trackingCode, trackingCode, ...fields }], stats: null, pagination: { page: 1, totalPages: 3, total: 50 } }) });
       await new Promise(setImmediate); render();
+    },
+    /** { سرستون: سلولِ همان ستون } برای اولین ردیفِ جدول */
+    columns() {
+      const table = find(tree, (n) => n.type === "table");
+      const heads = find(table, (n) => n.type === "tr").props.children.map((th) => th.props.children);
+      const row = find(find(table, (n) => n.type === "tbody"), (n) => n.props.order);
+      const cells = row.type(row.props).props.children;
+      assert.equal(cells.length, heads.length);
+      return heads.map((head, i) => [head, cells[i]]);
     },
     order() { return find(tree, (n) => n.props.order)?.props.order.trackingCode; },
     loading() { return !!find(tree, (n) => n.type === "Loader2"); },
@@ -141,4 +155,26 @@ test("late responses and errors cannot replace the latest results or loading sta
   await h.respond(4, "sent");
   assert.equal(h.order(), "delivered");
   h.unmount();
+});
+
+test("EUR total, paid and remaining sit under their own headers; details comes before the tracking code", async () => {
+  const euro = async (fields) => {
+    const h = harness();
+    await h.respond(0, "TEN-1", fields);
+    const columns = h.columns();
+    h.unmount();
+    const value = (head) => find(new Map(columns).get(head), (n) => n.type === "euro").props.children ?? null;
+    return { heads: columns.map(([head]) => head), values: ["مبلغ (€)", "پرداخت‌شده (€)", "باقی‌مانده (€)"].map(value) };
+  };
+
+  const priced = await euro({ priceEUR: 250.5, paymentsEUR: [{ amount: 100.2 }, { amount: 50.1 }] });
+  assert.deepEqual([...priced.heads.slice(1, 8)], [
+    "جزئیات", "کد رهگیری", "خریدار", "مبلغ (تومان)", "مبلغ (€)", "پرداخت‌شده (€)", "باقی‌مانده (€)",
+  ]);
+  assert.deepEqual(priced.values, [250.5, 150.3, 100.2]);
+  assert.deepEqual((await euro({ priceEUR: 80 })).values, [80, 0, 80]);
+  // بدون یورو: خط تیره، نه صفر
+  assert.deepEqual((await euro({})).values, [null, null, null]);
+  // پرداختِ یورویی بدون مبلغ کل: پرداخت دیده می‌شود، مانده نامعلوم است
+  assert.deepEqual((await euro({ paymentsEUR: [{ amount: 30 }] })).values, [null, 30, null]);
 });

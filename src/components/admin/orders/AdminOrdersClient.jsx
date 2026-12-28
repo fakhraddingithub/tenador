@@ -3,6 +3,8 @@
 import { couponDisplayCode } from "@/lib/couponLabel";
 import OrderFlowSelectionsView from "@/components/order/OrderFlowSelectionsView";
 import UndeliveredItemsModal from "./UndeliveredItemsModal";
+import { Euro } from "@/components/order/OrderTables";
+import { eurSummary } from "base/services/orderEurRecalc";
 import { getUserFullName } from "base/utils/userName";
 
 import { useState, useEffect } from "react";
@@ -108,6 +110,19 @@ function isNewOrder(order) {
   return !order.reviewedAt && hoursSince < 24;
 }
 
+/** ستون‌های یورو؛ null (نمایش «—») یعنی یورویی برای این سفارش ثبت نشده، نه صفر. */
+function orderEuro(order) {
+  const { priceEUR, paidEUR, remainingEUR } = eurSummary(order);
+  const isDebt = remainingEUR > 0 && order.fulfillmentStatus !== "CANCELED";
+  return {
+    price: priceEUR,
+    paid: priceEUR === null && !paidEUR ? null : paidEUR,
+    remaining: remainingEUR,
+    paidCls: paidEUR > 0 ? "text-green-600" : "text-gray-400",
+    remainingCls: isDebt ? "text-red-600" : "text-gray-400",
+  };
+}
+
 /* ─── Sub-components ────────────────────────────────────────────────── */
 
 function StatusBadge({ config, size = "sm" }) {
@@ -148,12 +163,13 @@ function OrderRow({ order, onSelect, onView, isHighlighted }) {
   ).length || 0;
   const unseen = isUnseen(order);
   const newOrder = isNewOrder(order);
+  const euro = orderEuro(order);
 
   return (
     <motion.tr
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className={`group cursor-pointer border-b border-gray-100 transition-colors
+      className={`group cursor-pointer whitespace-nowrap border-b border-gray-100 transition-colors
         ${isHighlighted
           ? "bg-amber-50/80 hover:bg-amber-50"
           : "hover:bg-[var(--color-primary)]/5"}`}
@@ -169,8 +185,21 @@ function OrderRow({ order, onSelect, onView, isHighlighted }) {
         )}
       </td>
 
+      {/* Action */}
+      <td className="px-2 py-3.5 text-center">
+        <button
+          onClick={(e) => { e.stopPropagation(); onView(order); }}
+          title="مشاهده جزئیات"
+          className={`w-7 h-7 mx-auto rounded-lg flex items-center justify-center transition-all
+          ${unseen
+            ? "bg-[var(--color-primary)] text-white"
+            : "bg-gray-100 group-hover:bg-[var(--color-primary)] text-gray-400 group-hover:text-white"}`}>
+          <Eye size={13} />
+        </button>
+      </td>
+
       {/* Tracking Code */}
-      <td className="px-4 py-3.5">
+      <td className="px-2 py-3.5">
         <div className="flex items-center gap-2">
           <span className={`font-mono text-xs font-bold px-2 py-0.5 rounded-lg
             ${unseen ? "bg-[var(--color-primary)]/10 text-[var(--color-primary)]" : "bg-gray-100 text-gray-700"}`}>
@@ -190,7 +219,7 @@ function OrderRow({ order, onSelect, onView, isHighlighted }) {
       </td>
 
       {/* User */}
-      <td className="px-4 py-3.5">
+      <td className="min-w-24 whitespace-normal px-2 py-3.5">
         <div>
           <p className="text-xs font-bold text-gray-800">{getUserFullName(order.user) || "—"}</p>
           <p className="text-[10px] text-gray-400">{order.user?.phone || ""}</p>
@@ -198,23 +227,27 @@ function OrderRow({ order, onSelect, onView, isHighlighted }) {
       </td>
 
       {/* Amount */}
-      <td className="px-4 py-3.5 text-center">
+      <td className="px-2 py-3.5 text-center">
         <span className="text-xs font-black text-gray-800">{formatPrice(order.totalPrice)}</span>
-        <span className="text-[10px] text-gray-400 mr-0.5">ت</span>
       </td>
 
+      {/* EUR: total, paid, remaining */}
+      <td className="px-2 py-3.5 text-center text-xs font-black text-gray-800"><Euro>{euro.price}</Euro></td>
+      <td className={`px-2 py-3.5 text-center text-xs font-black ${euro.paidCls}`}><Euro>{euro.paid}</Euro></td>
+      <td className={`px-2 py-3.5 text-center text-xs font-black ${euro.remainingCls}`}><Euro>{euro.remaining}</Euro></td>
+
       {/* Payment Status */}
-      <td className="px-4 py-3.5 text-center">
+      <td className="px-2 py-3.5 text-center">
         <StatusBadge config={payCfg} size="xs" />
       </td>
 
       {/* Fulfillment Status */}
-      <td className="px-4 py-3.5 text-center">
+      <td className="px-2 py-3.5 text-center">
         <StatusBadge config={fulCfg} size="xs" />
       </td>
 
       {/* Method */}
-      <td className="px-4 py-3.5 text-center">
+      <td className="px-2 py-3.5 text-center">
         {methodCfg && (
           <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-500">
             <methodCfg.icon size={10} />
@@ -224,21 +257,8 @@ function OrderRow({ order, onSelect, onView, isHighlighted }) {
       </td>
 
       {/* Date */}
-      <td className="px-4 py-3.5 text-left">
+      <td className="px-2 py-3.5 text-left">
         <span className="text-[10px] text-gray-400">{toFarsiDate(order.createdAt)}</span>
-      </td>
-
-      {/* Action */}
-      <td className="px-4 py-3.5 text-center">
-        <button
-          onClick={(e) => { e.stopPropagation(); onView(order); }}
-          title="مشاهده جزئیات"
-          className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all
-          ${unseen
-            ? "bg-[var(--color-primary)] text-white"
-            : "bg-gray-100 group-hover:bg-[var(--color-primary)] text-gray-400 group-hover:text-white"}`}>
-          <Eye size={13} />
-        </button>
       </td>
     </motion.tr>
   );
@@ -269,6 +289,7 @@ function OrderCard({ order, onView, onOpen }) {
   const methodCfg = PAYMENT_METHOD[order.paymentMethod];
   const unseen = isUnseen(order);
   const newOrder = isNewOrder(order);
+  const euro = orderEuro(order);
 
   return (
     <div className={`p-4 ${unseen ? "bg-amber-50/50" : ""}`}>
@@ -289,9 +310,24 @@ function OrderCard({ order, onView, onOpen }) {
         </div>
         <div className="text-left flex-shrink-0">
           <span className="text-sm font-black text-gray-800">{formatPrice(order.totalPrice)}</span>
-          <span className="text-[10px] text-gray-400 mr-0.5">ت</span>
+          <span className="text-[10px] text-gray-400 mr-0.5">تومان</span>
         </div>
       </div>
+
+      {(euro.price !== null || euro.paid !== null) && (
+        <dl className="grid grid-cols-3 gap-2 mb-3 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2 text-center">
+          {[
+            ["مبلغ (€)", euro.price, "text-gray-800"],
+            ["پرداخت‌شده (€)", euro.paid, euro.paidCls],
+            ["باقی‌مانده (€)", euro.remaining, euro.remainingCls],
+          ].map(([label, amount, cls]) => (
+            <div key={label}>
+              <dt className="text-[10px] text-gray-400">{label}</dt>
+              <dd className={`text-xs font-black ${cls}`}><Euro>{amount}</Euro></dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
       <div className="flex items-center flex-wrap gap-1.5 mb-3">
         <StatusBadge config={payCfg} size="xs" />
@@ -852,16 +888,19 @@ export default function AdminOrdersClient() {
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full" dir="rtl">
                 <thead>
-                  <tr className="border-b border-gray-100 bg-gray-50/80">
+                  <tr className="whitespace-nowrap border-b border-gray-100 bg-gray-50/80">
                     <th className="px-2 py-3 w-3"></th>
-                    <th className="px-4 py-3 text-right text-xs font-bold text-gray-500">کد رهگیری</th>
-                    <th className="px-4 py-3 text-right text-xs font-bold text-gray-500">خریدار</th>
-                    <th className="px-4 py-3 text-center text-xs font-bold text-gray-500">مبلغ</th>
-                    <th className="px-4 py-3 text-center text-xs font-bold text-gray-500">وضعیت پرداخت</th>
-                    <th className="px-4 py-3 text-center text-xs font-bold text-gray-500">وضعیت ارسال</th>
-                    <th className="px-4 py-3 text-center text-xs font-bold text-gray-500">روش پرداخت</th>
-                    <th className="px-4 py-3 text-left text-xs font-bold text-gray-500">تاریخ</th>
-                    <th className="px-4 py-3 text-center text-xs font-bold text-gray-500">جزئیات</th>
+                    <th className="px-2 py-3 text-center text-xs font-bold text-gray-500">جزئیات</th>
+                    <th className="px-2 py-3 text-right text-xs font-bold text-gray-500">کد رهگیری</th>
+                    <th className="px-2 py-3 text-right text-xs font-bold text-gray-500">خریدار</th>
+                    <th className="px-2 py-3 text-center text-xs font-bold text-gray-500">مبلغ (تومان)</th>
+                    <th className="px-2 py-3 text-center text-xs font-bold text-gray-500">مبلغ (€)</th>
+                    <th className="px-2 py-3 text-center text-xs font-bold text-gray-500">پرداخت‌شده (€)</th>
+                    <th className="px-2 py-3 text-center text-xs font-bold text-gray-500">باقی‌مانده (€)</th>
+                    <th className="px-2 py-3 text-center text-xs font-bold text-gray-500">وضعیت پرداخت</th>
+                    <th className="px-2 py-3 text-center text-xs font-bold text-gray-500">وضعیت ارسال</th>
+                    <th className="px-2 py-3 text-center text-xs font-bold text-gray-500">روش پرداخت</th>
+                    <th className="px-2 py-3 text-left text-xs font-bold text-gray-500">تاریخ</th>
                   </tr>
                 </thead>
                 <tbody>
