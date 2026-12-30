@@ -445,6 +445,17 @@ const SECTION_DEFINITIONS = [
         ],
       },
       {
+        key: "discountsPage",
+        title: "صفحه تخفیف‌ها",
+        description: "تصویر و عنوان هدر و مینی‌مقاله‌های بالا و پایین صفحه /discounts",
+        path: "/p-admin/admin-pages",
+        api: ["/api/admin/discounts-page"],
+        permissions: [
+          { key: "view", title: "مشاهده تنظیمات صفحه تخفیف‌ها" },
+          { key: "edit", title: "ویرایش تنظیمات صفحه تخفیف‌ها" },
+        ],
+      },
+      {
         key: "navbar",
         title: "منوی ناوبری سایت",
         description: "باطل‌سازی دستیِ کشِ منو پس از تغییر ورزش/برند/دسته‌بندی",
@@ -1125,7 +1136,9 @@ export const ADMIN_ROUTE_PERMISSIONS = {
 
   // صفحات سایت — هابِ دو تبی (?tab=home | ?tab=content). مسیر پایه با هر کدام
   // از دو قابلیت باز می‌شود؛ تبِ صریح در ADMIN_TAB_PERMISSIONS دقیق می‌ماند.
-  "/p-admin/admin-pages": ["home.view", "pages.view", "footer.view"],
+  "/p-admin/admin-pages": ["home.view", "pages.view", "footer.view", "discountsPage.view"],
+  "/p-admin/admin-pages/discounts/mini-article": ["discountsPage.edit"],
+  "/p-admin/admin-pages/discounts/mini-article/preview": ["discountsPage.view"],
   "/p-admin/admin-pages/[slug]": ["pages.edit"],
 
   // سئو — صفحه‌ها با seo.view؛ تنظیماتِ فنی با seo.technical.
@@ -1217,6 +1230,7 @@ export const ADMIN_TAB_PERMISSIONS = {
   "/p-admin/admin-pages?tab=home": ["home.view"],
   "/p-admin/admin-pages?tab=content": ["pages.view"],
   "/p-admin/admin-pages?tab=footer": ["footer.view"],
+  "/p-admin/admin-pages?tab=discounts": ["discountsPage.view"],
   "/p-admin/support?tab=tickets": ["tickets.view"],
   "/p-admin/support?tab=comments": ["comments.view"],
   "/p-admin/support?tab=messages": ["contactMessages.view"],

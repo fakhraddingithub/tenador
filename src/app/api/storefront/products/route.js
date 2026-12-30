@@ -1,22 +1,24 @@
 import { NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
-import { getProductListingPage } from "base/services/productListing.service";
+import { DISCOUNTED_TTL, getProductListingPage } from "base/services/productListing.service";
 
 export const dynamic = "force-dynamic";
 
-const getCachedStorefrontProductPage = unstable_cache(
+const cachedProductPage = (key, revalidate) => unstable_cache(
   async (filterJson, offset, limit) =>
     getProductListingPage({
       filter: JSON.parse(filterJson),
       offset,
       limit,
     }),
-  ["storefront-product-pages-v4-kids-subtree"],
+  [key],
   {
-    revalidate: 10800,
+    revalidate,
     tags: ["products", "categories", "exchange-rate"],
   },
 );
+const getCachedStorefrontProductPage = cachedProductPage("storefront-product-pages-v4-kids-subtree", 10800);
+const getCachedDiscountedProductPage = cachedProductPage("storefront-discounted-pages", DISCOUNTED_TTL);
 
 export async function GET(req) {
   try {
@@ -27,7 +29,10 @@ export async function GET(req) {
       if (value) filter[key] = value;
     }
 
-    const data = await getCachedStorefrontProductPage(
+    const discounted = searchParams.get("discounted") === "1";
+    if (discounted) filter.discounted = true;
+
+    const data = await (discounted ? getCachedDiscountedProductPage : getCachedStorefrontProductPage)(
       JSON.stringify(filter),
       searchParams.get("offset"),
       searchParams.get("limit"),

@@ -12,7 +12,7 @@ import SiteSetting from "base/models/SiteSetting";
 import { getCachedRate } from "@/lib/Exchangerate";
 import { attachListingPrices } from "base/services/priceEngine";
 import { outOfStockLast } from "@/lib/outOfStock";
-import { getProductListingPage } from "base/services/productListing.service";
+import { DISCOUNTED_TTL, getProductListingPage } from "base/services/productListing.service";
 import { TARGET_AUDIENCE, buildTargetAudienceMatch, filterAttributesByAudience } from "base/utils/targetAudience";
 import {
   CARD_BRAND_FIELDS,
@@ -52,6 +52,19 @@ export const getKidsProductCount = unstable_cache(
   },
   ["kids-product-count"],
   { revalidate: 10800, tags: ["products"] }
+);
+
+/** صفحه‌ی اولِ /discounts و تعدادِ تخفیف‌دارهای بچگانه (مثل /products جدا لود می‌شوند). */
+export const getDiscountedProducts = unstable_cache(
+  async () => {
+    const [listing, kids] = await Promise.all([
+      getProductListingPage({ filter: { discounted: true } }),
+      getProductListingPage({ filter: { discounted: true, targetAudience: TARGET_AUDIENCE.KIDS }, limit: 1 }),
+    ]);
+    return { ...listing, kidsTotal: kids.totalResults };
+  },
+  ["discounted-products"],
+  { revalidate: DISCOUNTED_TTL, tags: ["products", "categories", "exchange-rate"] }
 );
 
 /**

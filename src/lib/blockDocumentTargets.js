@@ -19,6 +19,8 @@ export const BLOCK_DOCUMENT_TARGETS = [
   { collection: "pagecontents", paths: [], arrayOfObjects: ["sections"] },
   // سکشن‌های کاستومِ صفحه اصلی.
   { collection: "homecustomsections", paths: ["blocks"] },
+  // مینی‌مقاله‌های صفحه‌ی تخفیف‌ها (کلیدِ discounts_page)؛ بقیه‌ی تنظیمات این مسیرها را ندارند.
+  { collection: "sitesettings", paths: ["value.blocks", "value.blocksBottom"] },
 ];
 
 export const getBlockPath = (doc, path) => path.split(".").reduce((value, key) => (value ? value[key] : undefined), doc);

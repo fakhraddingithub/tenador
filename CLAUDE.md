@@ -2037,6 +2037,21 @@ changed by anything else (Back, a menu link) is read again. Writes wait 150ms, b
 npm run test:attribute-filters
 ```
 
+### «تخفیف‌ها» (`/discounts`)
+
+`/products` with only discounted products: same `ProductListClient` (`discounted` prop), same filters, kids products loaded on demand.
+
+- A discount is not a product field. `getDiscountedProductIds` (`productListing.service.js`) prices every active product with
+  `attachListingPrices` and keeps those whose card shows a percent; `getProductListingPage({ filter: { discounted: true } })` and
+  `/api/storefront/products?discounted=1` list by those ids. Cached 300s, because a rule's start or end purges no tag.
+- Sort by the card's percent is client-side (`?sort=discount-desc|discount-asc`, `sortByDiscount`); sold-out products stay last.
+- Settings are one `SiteSetting` (`discounts_page`: header title and image, mini articles `blocks` / `blocksBottom`), edited in the
+  «صفحه تخفیف‌ها» tab of `/p-admin/admin-pages` (`discountsPage.view/edit`). `PUT /api/admin/discounts-page` writes only the keys it is sent.
+
+```bash
+npm run test:discounts-page
+```
+
 ### «کالاهای در دسترس ارسال فوری» (`/ready-to-ship`)
 
 Products physically in an Iran warehouse right now, with a count per variant on each card. Same

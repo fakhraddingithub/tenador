@@ -276,6 +276,7 @@ export const ADMIN_API_PERMISSIONS = {
     DELETE: "homeCustomSections.edit",
   },
   "/admin/footer": { GET: "footer.view", PUT: "footer.edit" },
+  "/admin/discounts-page": { GET: "discountsPage.view", PUT: "discountsPage.edit" },
   "/admin/seo/resolve": { GET: "seo.view" },
   "/admin/seo/page": { PUT: "seo.edit" },
   "/admin/seo/pages": { GET: "seo.view" },

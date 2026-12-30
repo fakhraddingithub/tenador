@@ -16,7 +16,7 @@ import {
   writeAttrFiltersToParams,
   productMatchesAttrFilters,
 } from "@/lib/attributeFilters";
-import { readListingFilters, writeListingFilters } from "@/lib/listingUrlFilters";
+import { DISCOUNT_SORTS, readListingFilters, sortByDiscount, writeListingFilters } from "@/lib/listingUrlFilters";
 import {
   TARGET_AUDIENCE,
   getEffectiveTargetAudienceFilters,
@@ -24,7 +24,9 @@ import {
 } from "base/utils/targetAudience";
 
 const NO_PRODUCTS = [];
-const KIDS_LISTING = { targetAudience: TARGET_AUDIENCE.KIDS };
+const ALL_LISTING = {};
+const DISCOUNTED_LISTING = { discounted: "1" };
+const KIDS = { targetAudience: TARGET_AUDIENCE.KIDS };
 const URL_WRITE_DELAY = 150;
 
 // جستجو و همه‌ی فیلترها در query نوشته و از آن خوانده می‌شوند تا لینکِ صفحه با
@@ -32,14 +34,17 @@ const URL_WRITE_DELAY = 150;
 //
 // kidsTotal: لیستِ پیش‌فرضِ فروشگاه کالای بچگانه ندارد؛ تعدادشان جدا می‌آید و خودشان
 // فقط با انتخابِ «بچگانه» لود می‌شوند. لیستی که همه‌چیز را یک‌جا دارد این را نمی‌دهد.
-export default function ProductListClient({ products: initialProducts, totalResults, rate, initialOffset = 0, filterableAttributes = [], kidsTotal = 0 }) {
+//
+// discounted: صفحه‌ی تخفیف‌ها — بقیه‌ی لیست هم فقط تخفیف‌دارهاست و مرتب‌سازیِ تخفیف دارد.
+export default function ProductListClient({ products: initialProducts, totalResults, rate, initialOffset = 0, filterableAttributes = [], kidsTotal = 0, discounted = false }) {
   const searchParams = useSearchParams();
   const [searchTerm, setSearchTerm] = useState(() => searchParams.get("q") || "");
   const [selection, setSelection] = useState(() => readListingFilters(searchParams));
 
-  const main = useDeferredProducts(initialProducts, totalResults, {}, initialOffset);
+  const listing = discounted ? DISCOUNTED_LISTING : ALL_LISTING;
+  const main = useDeferredProducts(initialProducts, totalResults, listing, initialOffset);
   const kidsSelected = selection.audiences.includes(TARGET_AUDIENCE.KIDS);
-  const kids = useDeferredProducts(NO_PRODUCTS, kidsSelected ? kidsTotal : 0, KIDS_LISTING);
+  const kids = useDeferredProducts(NO_PRODUCTS, kidsSelected ? kidsTotal : 0, { ...listing, ...KIDS });
   const { loadedOffset } = main;
   const isLoadingMore = main.isLoadingMore || kids.isLoadingMore;
   const products = useMemo(
@@ -117,7 +122,8 @@ export default function ProductListClient({ products: initialProducts, totalResu
   useEffect(() => cancelUrlWrite, []);
 
   const updateFilters = (next) => {
-    const pruned = prune(next);
+    // «حذف فیلترها» مرتب‌سازی را عوض نمی‌کند
+    const pruned = prune({ sort: filters.sort, ...next });
     setSelection(pruned);
     scheduleUrlWrite({ filters: pruned });
   };
@@ -153,7 +159,7 @@ export default function ProductListClient({ products: initialProducts, totalResu
 
   // منطق فیلترینگ فوق حرفه‌ای
   const filteredProducts = useMemo(() => {
-    return products.filter((product) => {
+    const matched = products.filter((product) => {
       // سرچ متنی — توکنی: ترتیبِ کلمات و نقطه‌گذاری بی‌اهمیت است
       const matchesQuery = matchesSearch(
         searchTerm,
@@ -198,7 +204,8 @@ export default function ProductListClient({ products: initialProducts, totalResu
 
       return matchesAudience && matchesQuery && matchesBrand && matchesSport && matchesCategory && matchesSerie && matchesPrice && matchesAttributes && matchesCondition;
     });
-  }, [searchTerm, filters, products, attrFilters, attrMeta]);
+    return discounted ? sortByDiscount(matched, filters.sort) : matched;
+  }, [searchTerm, filters, products, attrFilters, attrMeta, discounted]);
 
   // با تغییرِ فیلتر و کوتاه‌شدنِ لیست، نمای صفحه را به ناحیه‌ی فیلتر لنگر می‌اندازد
   // (جلوگیری از افتادن روی فوتر). signal = خودِ فیلترها؛ بارگذاریِ محصولات بیشتر اسکرول را تغییر نمی‌دهد.
@@ -232,7 +239,19 @@ export default function ProductListClient({ products: initialProducts, totalResu
           <div className="w-full md:w-1/2">
             <SearchBar value={searchTerm} onChange={updateSearch} />
           </div>
-          <div className="text-sm font-bold text-gray-500">
+          {discounted && (
+            <label className="flex w-full items-center gap-2 text-sm font-bold text-gray-500 md:w-auto">
+              <span className="shrink-0">مرتب‌سازی:</span>
+              <select
+                value={filters.sort}
+                onChange={(e) => updateFilters({ ...filters, sort: e.target.value })}
+                className="w-full cursor-pointer rounded-[6px] border border-gray-200 bg-white px-3 py-2 text-sm font-bold text-gray-700 outline-none focus:border-[#aa4725] md:w-auto"
+              >
+                {DISCOUNT_SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+              </select>
+            </label>
+          )}
+          <div className="text-sm font-bold text-gray-500 md:whitespace-nowrap">
              نمایش <span className="text-[#aa4725]">{filteredProducts.length}</span> محصول
              {isLoadingMore && <span className="mr-1 text-gray-400">(در حال تکمیل فهرست…)</span>}
           </div>

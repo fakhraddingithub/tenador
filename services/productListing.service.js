@@ -1,5 +1,6 @@
 import "base/models/registerModels";
 import mongoose from "mongoose";
+import { unstable_cache } from "next/cache";
 import connectToDB from "base/configs/db";
 import Product from "base/models/Product";
 import { getCachedRate } from "@/lib/Exchangerate";
@@ -62,6 +63,27 @@ export function sanitizeListingFilter(input = {}) {
   return filter;
 }
 
+/**
+ * محصولاتی که همین حالا (برای بازدیدکننده‌ی مهمان) تخفیف دارند. تخفیف فیلدِ محصول نیست و
+ * از قوانین حساب می‌شود، پس همان موتورِ قیمتِ کارت‌ها تصمیم می‌گیرد؛ معیار هم همان درصدی
+ * است که روی کارت دیده می‌شود. ۵ دقیقه: شروع و پایانِ بازه‌ی یک قانون هیچ تگی را باطل نمی‌کند.
+ */
+export const DISCOUNTED_TTL = 300;
+export const getDiscountedProductIds = unstable_cache(
+  async () => {
+    await connectToDB();
+    const [products, rate] = await Promise.all([
+      Product.find({ isActive: true }).select("basePrice brand category serie").lean(),
+      getCachedRate(),
+    ]);
+    const priced = await attachListingPrices(products, rate);
+    return priced.filter((product) => product.discountPercent > 0).map((product) => String(product._id));
+  },
+  ["discounted-product-ids"],
+  { revalidate: DISCOUNTED_TTL, tags: ["products", "exchange-rate"] },
+);
+
+/** @param filter.discounted فقط محصولاتِ تخفیف‌دار (صفحه‌ی /discounts) */
 export async function getProductListingPage({ filter = {}, offset = 0, limit = STOREFRONT_PAGE_SIZE } = {}) {
   await connectToDB();
 
@@ -71,6 +93,7 @@ export async function getProductListingPage({ filter = {}, offset = 0, limit = S
     Math.max(1, Number(limit) || STOREFRONT_PAGE_SIZE),
   );
   const safeFilter = sanitizeListingFilter(filter);
+  if (filter.discounted) safeFilter._id = { $in: await getDiscountedProductIds() };
   const effectiveFilter = safeFilter.category
     ? await applyCategorySubtree(
         Object.fromEntries(Object.entries(safeFilter).filter(([key]) => key !== "sport" && key !== "category")),

@@ -19,6 +19,7 @@ export const SEO_STATIC_PAGES = {
   "/": { label: "صفحه اصلی", hasIntro: false },
   "/products": { label: "همه‌ی محصولات", hasIntro: true },
   "/ready-to-ship": { label: "کالاهای ارسال فوری", hasIntro: true },
+  "/discounts": { label: "تخفیف‌ها", hasIntro: true, editHref: "/p-admin/admin-pages?tab=discounts" },
   "/second-hand": { label: "بازار دست دوم", hasIntro: true },
   "/collection": { label: "کالکشن‌ها", hasIntro: true },
   "/content": { label: "مجله (فهرست مقالات)", hasIntro: false },
@@ -183,8 +184,8 @@ export async function resolveSeoPage(input) {
   if (segments.length && PRIVATE_ROOTS.has(segments[0])) return null;
 
   if (SEO_STATIC_PAGES[path]) {
-    const { label: staticLabel, hasIntro } = SEO_STATIC_PAGES[path];
-    return page({ key: pathSeoKey(path), kind: path === "/" ? "home" : "static", path, label: staticLabel, hasIntro });
+    const { label: staticLabel, hasIntro, editHref } = SEO_STATIC_PAGES[path];
+    return page({ key: pathSeoKey(path), kind: path === "/" ? "home" : "static", path, label: staticLabel, hasIntro, editHref });
   }
 
   await connectToDB();

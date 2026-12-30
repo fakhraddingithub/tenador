@@ -6,12 +6,12 @@ import { register } from "node:module";
 register("./aliasHooks.mjs", import.meta.url);
 register("./listingFiltersHooks.mjs", import.meta.url);
 
-const { readListingFilters, writeListingFilters } = await import("@/lib/listingUrlFilters");
+const { readListingFilters, sortByDiscount, writeListingFilters } = await import("@/lib/listingUrlFilters");
 const { targetAudienceListMatches } = await import("base/utils/targetAudience");
 
 const filters = {
   sports: ["s1", "s2"], audiences: ["زنانه", "بچگانه"], categories: ["c1"], brands: ["b1"],
-  series: ["r1"], conditions: ["used"], minPrice: 1000, maxPrice: 5000,
+  series: ["r1"], conditions: ["used"], sort: "discount-desc", minPrice: 1000, maxPrice: 5000,
 };
 
 test("every filter survives a copied link", () => {
@@ -32,11 +32,20 @@ test("clearing the filters clears the URL", () => {
 
 test("a hand-edited link never hides everything behind an invisible option", () => {
   const read = readListingFilters(new URLSearchParams(
-    "targetAudience=یونی سکس&targetAudience=مردانه&targetAudience=مردانه&condition=broken&minPrice=9&maxPrice=5&sport="));
+    "targetAudience=یونی سکس&targetAudience=مردانه&targetAudience=مردانه&condition=broken&sort=price&minPrice=9&maxPrice=5&sport="));
   assert.deepEqual(read.audiences, ["مردانه"]);
   assert.deepEqual(read.conditions, []);
   assert.deepEqual(read.sports, []);
+  assert.equal(read.sort, "");
   assert.deepEqual([read.minPrice, read.maxPrice], [5, 9]);
+});
+
+test("discount sort: by the card's percent, ties keep their order, sold-out products stay last", () => {
+  const list = [["a", 10], ["b", 50], ["c", 10], ["d", 90, true], ["e", 30]].map(([id, discountPercent, outOfStock]) => ({ id, discountPercent, outOfStock }));
+  const ids = (sort) => sortByDiscount(list, sort).map((p) => p.id).join("");
+  assert.equal(ids("discount-desc"), "beacd");
+  assert.equal(ids("discount-asc"), "acebd");
+  assert.equal(sortByDiscount(list, ""), list);
 });
 
 test("unisex products match men and women, never kids; unset audience matches none", () => {

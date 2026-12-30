@@ -13,6 +13,7 @@ const RESERVED_ARTICLE_ROOTS = new Set([
   // مسیرِ عمومیِ مقاله‌ها؛ "articles" هم می‌ماند چون ریدایرکتِ دائمیِ آدرس‌های
   // قدیمی روی همان مسیر نشسته است.
   "content",
+  "discounts",
   "faq",
   "how-to-order",
   "login-register",
