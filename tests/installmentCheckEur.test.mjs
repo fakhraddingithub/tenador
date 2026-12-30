@@ -60,6 +60,7 @@ before(async () => {
       sendInstallmentCheckClearedEmail: async () => { events.push("mail:cleared"); },
       sendInstallmentCompletedEmail: async () => { events.push("mail:completed"); },
     },
+    "@/lib/usedProductOrderStatus": { markOrderUsedProductsSold: async () => 0 },
     "@/lib/requireAdminPermission": { default: async (key) => {
       assert.ok(["installments.edit", "orders.setCurrency"].includes(key), key);
       if (!perms.includes(key)) return { denied: { status: 403 } };

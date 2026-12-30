@@ -14,7 +14,7 @@ const stubs = {
   "@/lib/revalidate": "export function revalidateContent(tags) { globalThis.__purged.push(tags); } export async function purgeSportPagesCdn() {}",
   "next/server": "export const NextResponse = Response; export function after() {}",
   "next/headers": "export async function cookies() { return { get: () => globalThis.__user && { value: 't' } }; }",
-  "next/cache": "export const unstable_cache = (fn) => fn;",
+  "next/cache": "export const unstable_cache = (fn) => fn; export function revalidatePath() {}",
   "base/utils/auth": "export function verifyToken() { return globalThis.__user; }",
   "@/lib/Exchangerate": "export async function getCachedRate(){return 1000;} export function eurToToman(v,r){return v*r;}",
   "@/lib/emailService": "export async function sendOrderConfirmationEmail() {}",

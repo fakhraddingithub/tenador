@@ -44,6 +44,7 @@ import { acquireTrackingMutation } from "base/services/orderTrackingMutation";
 import { manualTrackingCount, lineTracking } from "@/lib/manualTracking";
 import { connectWarehouseDB, getItemTrackingModel } from "@/lib/warehouseDb";
 
+import { markOrderUsedProductsSold } from "@/lib/usedProductOrderStatus";
 import requireAdminPermission from "@/lib/requireAdminPermission";
 
 import User from "base/models/User";
@@ -291,6 +292,8 @@ export async function PATCH(req, { params }) {
       await session.commitTransaction();
       session.endSession();
 
+      if (order.paymentStatus === "PAID") await markOrderUsedProductsSold(order);
+
       return NextResponse.json(
         { message: "تعداد آیتم بروزرسانی شد", totalPrice: order.totalPrice, paymentStatus: order.paymentStatus },
         { status: 200 }
@@ -395,6 +398,8 @@ export async function DELETE(req, { params }) {
 
       await session.commitTransaction();
       session.endSession();
+
+      if (order.paymentStatus === "PAID") await markOrderUsedProductsSold(order);
 
       return NextResponse.json(
         { message: "آیتم از سفارش حذف شد", totalPrice: order.totalPrice, paymentStatus: order.paymentStatus },

@@ -55,6 +55,7 @@ before(async () => {
     "next/server": { NextResponse: { json: (body, options = {}) => ({ body, status: options.status || 200 }) } },
     "base/configs/db": { default: async () => {} },
     "base/models/registerModels": {},
+    "@/lib/usedProductOrderStatus": { markOrderUsedProductsSold: async () => 0 },
     "@/lib/requireAdminPermission": { default: async (permission) => {
       assert.ok([].concat(permission).includes("orders.editItems"));
       return { denied, actor: { userId: String(actor) } };

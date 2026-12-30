@@ -20,6 +20,7 @@ import "base/models/registerModels";
 import Order from "base/models/Order";
 import { recalcAndApply } from "base/services/orderRecalc";
 
+import { markOrderUsedProductsSold } from "@/lib/usedProductOrderStatus";
 import requireAdminPermission from "@/lib/requireAdminPermission";
 
 const isId = (v) => v && mongoose.Types.ObjectId.isValid(v);
@@ -75,6 +76,8 @@ export async function POST(req, { params }) {
 
       await session.commitTransaction();
       session.endSession();
+
+      if (order.paymentStatus === "PAID") await markOrderUsedProductsSold(order);
 
       return NextResponse.json(
         {

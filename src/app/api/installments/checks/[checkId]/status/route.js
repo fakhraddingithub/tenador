@@ -42,6 +42,7 @@ import {
   sendInstallmentCheckClearedEmail,
   sendInstallmentCompletedEmail,
 } from "@/lib/emailService";
+import { markOrderUsedProductsSold } from "@/lib/usedProductOrderStatus";
 import requireAdminPermission from "@/lib/requireAdminPermission";
 
 export async function PATCH(req, { params }) {
@@ -168,6 +169,7 @@ export async function PATCH(req, { params }) {
       installment.status = "PENDING";
     }
 
+    let settledOrder = null;
     const dbSession = await mongoose.startSession();
     dbSession.startTransaction();
     try {
@@ -186,6 +188,7 @@ export async function PATCH(req, { params }) {
           order.coachCreditEligible = true;
           await grantAutomaticCoachCredit(order, dbSession);
           await order.save({ session: dbSession });
+          settledOrder = order;
         }
       }
 
@@ -242,6 +245,8 @@ export async function PATCH(req, { params }) {
       }
       throw err;
     }
+
+    if (settledOrder) await markOrderUsedProductsSold(settledOrder);
 
     /* ── ایمیل مشتری (شکست ایمیل روند را متوقف نمی‌کند) ──
        فقط در لحظه‌ی پاس‌شدن؛ وگرنه هر ویرایشِ یادداشت/یوروی یک اقساطِ تکمیل‌شده

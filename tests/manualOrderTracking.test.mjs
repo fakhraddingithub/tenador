@@ -52,6 +52,7 @@ before(async () => {
     "@/lib/warehouseDb": { ...warehouse, connectWarehouseDB: async () => { if (warehouseError) throw new Error("warehouse unavailable (test)"); return conn; } },
     "@/lib/manualTracking": manual,
     "@/lib/reviewRequestNotice": { notifyOrderDelivered: (id) => notices.push(id) },
+    "@/lib/usedProductOrderStatus": { markOrderUsedProductsSold: async () => 0 },
     "@/lib/requireAdminPermission": { default: async () => ({ denied, actor: { userId: String(adminId) } }) },
     "@/lib/revalidate": { revalidateContent() {} },
   };
