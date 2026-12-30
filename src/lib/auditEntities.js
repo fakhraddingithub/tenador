@@ -652,6 +652,7 @@ export const AUDIT_ENTITIES = {
       approved: { label: "تأییدشده", type: "bool" },
       text: { label: "متن" },
       rating: { label: "امتیاز", type: "number" },
+      images: { label: "تصاویر" },
       reviewRewardAmount: { label: "مبلغ سفارشی پاداش نظر", type: "number" },
       reviewRewardEditedBy: { label: "ویرایش‌کننده پاداش", type: "ref" },
       reviewRewardLocked: { label: "قفل مبلغ پاداش", type: "bool" },
@@ -660,6 +661,7 @@ export const AUDIT_ENTITIES = {
       const next = changes?.status?.to ?? (changes?.approved ? (changes.approved.to ? "approved" : "rejected") : null);
       if (next === "approved") return { action: "comment.approve", description: `تأیید دیدگاه ${name}` };
       if (next === "rejected") return { action: "comment.reject", description: `رد دیدگاه ${name}` };
+      if (changes?.text || changes?.rating || changes?.images) return { action: "comment.edit", description: `ویرایش دیدگاه ${name}` };
       return null;
     },
   },
@@ -879,6 +881,7 @@ export const REFINED_ACTIONS = {
   "page.publish": "انتشار/لغو انتشار صفحه",
   "comment.approve": "تأیید دیدگاه",
   "comment.reject": "رد دیدگاه",
+  "comment.edit": "ویرایش محتوای دیدگاه",
 };
 
 /**

@@ -687,6 +687,7 @@ const SECTION_DEFINITIONS = [
         permissions: [
           { key: "view", title: "مشاهده نظرات" },
           { key: "moderate", title: "تأیید / رد نظر" },
+          { key: "edit", title: "ویرایش متن، امتیاز و تصاویر نظر" },
           { key: "adjustReward", title: "ویرایش مبلغ پاداش نظر پیش از تأیید" },
           { key: "delete", title: "حذف نظر" },
         ],

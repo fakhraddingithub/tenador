@@ -31,6 +31,7 @@ const { default: Order } = await import("../models/Order.js");
 await import("../models/User.js");
 const { getUserFullName } = await import("../utils/userName.js");
 const search = await import("../src/lib/search.js");
+const commentInput = await import("../src/lib/commentInput.js");
 
 const IMAGEKIT = "https://ik.imagekit.io/tenador";
 process.env.IMAGEKIT_URL_ENDPOINT = IMAGEKIT;
@@ -95,6 +96,7 @@ function postRoute() {
       notifyNewComment: async (comment, meta) =>
         notifications.push({ id: String(comment._id), reply: !!meta?.reply }),
     },
+    "@/lib/commentInput": commentInput,
   });
 }
 
@@ -123,6 +125,23 @@ function adminItemRoute() {
   });
 }
 
+let deniedKeys = [];
+
+function adminContentRoute() {
+  return load("../src/app/api/admin/comments/[id]/content/route.js", {
+    "next/server": { NextResponse },
+    mongoose: { default: mongoose },
+    "base/configs/db": { default: async () => {} },
+    "base/models/registerModels": {},
+    "base/models/Comment": { default: Comment },
+    "@/lib/revalidate": { revalidateContent: (tags) => revalidated.push(...tags) },
+    "@/lib/requireAdminPermission": {
+      default: async (key) => ({ denied: deniedKeys.includes(key) ? { status: 403 } : null }),
+    },
+    "@/lib/commentInput": commentInput,
+  });
+}
+
 function reviewService() {
   return load("../services/comment.service.js", {
     // unstable_cache بیرون از Next اجرا نمی‌شود؛ اینجا فقط شفاف رد می‌شود.
@@ -143,6 +162,7 @@ let mongod;
 let POST;
 let adminGET;
 let adminDELETE;
+let editPATCH;
 let getApprovedReviews;
 let buyer;
 let stranger;
@@ -159,6 +179,7 @@ before(async () => {
   ({ POST } = await postRoute());
   ({ GET: adminGET } = await adminListRoute());
   ({ DELETE: adminDELETE } = await adminItemRoute());
+  ({ PATCH: editPATCH } = await adminContentRoute());
   ({ getApprovedReviews } = await reviewService());
 }, { timeout: 180000 });
 
@@ -171,6 +192,7 @@ beforeEach(async () => {
   await Comment.deleteMany({});
   notifications = [];
   revalidated = [];
+  deniedKeys = [];
 
   buyer = new mongoose.Types.ObjectId();
   stranger = new mongoose.Types.ObjectId();
@@ -688,4 +710,103 @@ test("approving a comment keeps its photos and its reply link", async () => {
   const savedReply = await Comment.findById(reply._id).lean();
   assert.deepEqual(savedPhoto.images, [img("a"), img("b")]);
   assert.equal(String(savedReply.parent), String(parent._id));
+});
+
+/* ── ویرایشِ محتوا توسط ادمین ───────────────────────────────────────────── */
+
+const verifiedReview = (extra = {}) =>
+  Comment.create({
+    user: buyer, product, order, text: "متن اولیه", rating: 3, images: [img("a"), img("b")],
+    isVerifiedPurchase: true, status: "approved", ...extra,
+  });
+
+const edit = (comment, payload) =>
+  editPATCH(
+    body({ updatedAt: comment.updatedAt?.toISOString() ?? null, ...payload }),
+    { params: Promise.resolve({ id: String(comment._id) }) },
+  );
+
+test("admin edit changes text, rating and photos and nothing else", async () => {
+  const before = await verifiedReview();
+  const res = await edit(before, { text: "  متن تازه  ", rating: 5, images: [img("b"), img("c")] });
+
+  assert.equal(res.status, 200);
+  const saved = await Comment.findById(before._id).lean();
+  assert.equal(saved.text, "متن تازه");
+  assert.equal(saved.rating, 5);
+  assert.deepEqual(saved.images, [img("b"), img("c")]);
+  assert.equal(saved.status, "approved");
+  assert.equal(saved.approved, true);
+  assert.equal(saved.isVerifiedPurchase, true);
+  assert.equal(String(saved.order), String(order));
+  assert.deepEqual(revalidated, ["comments"]);
+});
+
+test("admin edit leaves unsent fields alone, and rating null removes the rating", async () => {
+  const before = await verifiedReview();
+  assert.equal((await edit(before, { rating: null })).status, 200);
+  const saved = await Comment.findById(before._id).lean();
+  assert.equal(saved.rating, undefined);
+  assert.equal(saved.text, "متن اولیه");
+  assert.deepEqual(saved.images, [img("a"), img("b")]);
+});
+
+test("invalid admin edits are refused whole", async () => {
+  const before = await verifiedReview();
+  for (const payload of [
+    {},
+    { text: "ab" },
+    { text: "x".repeat(1001) },
+    { rating: 6, text: "متن معتبر" },
+    { rating: "5" },
+    { images: "x" },
+    { images: ["https://evil.example.com/x.jpg"], text: "متن معتبر" },
+    { images: ["1", "2", "3", "4", "5"].map(img) },
+    { text: "متن معتبر", updatedAt: undefined },
+  ]) {
+    assert.equal((await edit(before, payload)).status, 400, JSON.stringify(payload));
+  }
+  const saved = await Comment.findById(before._id).lean();
+  assert.equal(saved.text, "متن اولیه");
+  assert.equal(saved.rating, 3);
+  assert.deepEqual(revalidated, []);
+});
+
+test("an edit made on a stale version is a 409 and overwrites nothing", async () => {
+  const before = await verifiedReview();
+  assert.equal((await edit(before, { text: "ویرایش اول" })).status, 200);
+  assert.equal((await edit(before, { text: "ویرایش دوم" })).status, 409);
+  assert.equal((await Comment.findById(before._id).lean()).text, "ویرایش اول");
+});
+
+test("photos already on a comment may stay whatever their host, new ones need a verified purchase", async () => {
+  const legacy = "https://res.cloudinary.com/x/old.jpg";
+  const before = await verifiedReview({ images: [legacy, img("a")], isVerifiedPurchase: false, order: null });
+  assert.equal((await edit(before, { images: [legacy, img("new")] })).status, 400);
+  assert.equal((await edit(before, { images: [legacy] })).status, 200);
+  assert.deepEqual((await Comment.findById(before._id).lean()).images, [legacy]);
+});
+
+test("a reply only has text to edit", async () => {
+  const parent = await approvedParent();
+  const reply = await Comment.create({ user: buyer, product, parent: parent._id, text: "پاسخ اولیه" });
+  assert.equal((await edit(reply, { rating: 4 })).status, 400);
+  assert.equal((await edit(reply, { images: [] })).status, 400);
+  assert.equal((await edit(reply, { text: "پاسخ تازه" })).status, 200);
+});
+
+test("editing a legacy comment without a status keeps it published", async () => {
+  const _id = new mongoose.Types.ObjectId();
+  await Comment.collection.insertOne({ _id, user: buyer, product, text: "قدیمی", approved: true, parent: null });
+  assert.equal((await edit({ _id }, { text: "قدیمیِ اصلاح‌شده" })).status, 200);
+  const { reviews } = await getApprovedReviews(String(product));
+  assert.equal(reviews[0].text, "قدیمیِ اصلاح‌شده");
+});
+
+test("editing needs comments.edit, and a missing comment is a 404", async () => {
+  const before = await verifiedReview();
+  assert.equal((await edit({ _id: new mongoose.Types.ObjectId() }, { text: "متن معتبر" })).status, 404);
+  deniedKeys = ["comments.edit"];
+  assert.equal((await edit(before, { text: "بدون مجوز" })).status, 403);
+  assert.equal((await Comment.findById(before._id).lean()).text, "متن اولیه");
 });

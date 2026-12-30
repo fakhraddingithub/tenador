@@ -2210,6 +2210,14 @@ stands.
 pre-existing comment is already valid without migration. `getApprovedReviews` still honours
 the legacy `status`-less `approved: true` shape and hands those comments an empty `replies`.
 
+**Admin edit.** «ویرایش» on a comment card (`CommentEditModal`) → `PATCH /api/admin/comments/:id/content`
+(`comments.edit`, not granted to any existing limited role automatically). It writes only text, rating and images: status,
+reward and `isVerifiedPurchase` are never touched. Unsent keys are left alone, `rating: null` removes the rating, replies
+have text only, and a stale `updatedAt` is a 409. Images already on the comment may stay on any host; new ones follow the
+buyer's rule (ImageKit host, verified purchase). It uses `findOneAndUpdate`, not `save()`, because `save()` would give a
+legacy comment without `status` the default `pending` and unpublish it. The input rules live in `src/lib/commentInput.js`,
+shared with `POST /api/comments`.
+
 `src/components/ui/CommentImageLightbox.jsx` is the single lightbox — the admin panel, the
 product page and the second-hand section had (or would have had) three byte-identical
 copies. `object-contain` inside `max-h`/`max-w` is what makes any aspect ratio safe; the

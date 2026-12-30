@@ -12,6 +12,7 @@ import {
   FaCheck,
   FaTimes,
   FaTrash,
+  FaPen,
   FaStar,
   FaCheckCircle,
   FaUser,
@@ -22,6 +23,7 @@ import RatingStars from "@/components/reviews/RatingStars";
 import CommentImageLightbox from "@/components/ui/CommentImageLightbox";
 import { useAdminPermissions } from "@/components/admin/AdminPermissionProvider";
 import CommentReward from "./CommentReward";
+import CommentEditModal from "./CommentEditModal";
 import MarkNotificationsRead from "@/components/admin/MarkNotificationsRead";
 
 const STATUS_TABS = [
@@ -60,14 +62,17 @@ const COMMENT_TTL = { dedupingInterval: 60_000 };
 const MARK_READ_FILTER = { type: "new_comment" };
 
 export default function CommentsModeration() {
-  // تأیید/رد = PATCH → comments.moderate ، حذف = DELETE → comments.delete
+  // تأیید/رد = PATCH → comments.moderate ، حذف = DELETE → comments.delete ،
+  // ویرایشِ محتوا = PATCH …/content → comments.edit
   const { can } = useAdminPermissions();
   const canModerate = can("comments.moderate");
   const canDelete = can("comments.delete");
+  const canEdit = can("comments.edit");
   const [status, setStatus] = useState("pending");
   const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState(null);
   const [lightboxImage, setLightboxImage] = useState(null);
+  const [editing, setEditing] = useState(null);
 
   // 🟡 صفِ نظارتِ نظرات — فوریتِ زمانی ندارد، پنجره‌ی یک‌دقیقه‌ای.
   // fetcher سراسری خطای HTTP را throw می‌کند و status را روی خطا می‌گذارد،
@@ -204,7 +209,7 @@ export default function CommentsModeration() {
         </div>
         <div>
           <h1 className="text-lg font-bold text-[#1a1a1a]">مدیریت نظرات</h1>
-          <p className="text-xs text-[#9c9189]">تأیید، رد و حذف دیدگاه‌های کاربران</p>
+          <p className="text-xs text-[#9c9189]">تأیید، رد، ویرایش و حذف دیدگاه‌های کاربران</p>
         </div>
       </div>
 
@@ -379,7 +384,7 @@ export default function CommentsModeration() {
                   </div>
 
                   {/* Left: actions */}
-                  {(canModerate || canDelete || can("comments.adjustReward") || (c.order && c.isVerifiedPurchase && !c.parent)) && (
+                  {(canModerate || canDelete || canEdit || can("comments.adjustReward") || (c.order && c.isVerifiedPurchase && !c.parent)) && (
                   <div className="flex flex-shrink-0 flex-col items-stretch gap-2">
                     <CommentReward comment={c} canEdit={can("comments.adjustReward")} disabled={busyId === c._id} onSaved={() => fetchComments()} />
                     {canModerate && (c.status !== "approved" || (c.order && c.isVerifiedPurchase && !c.parent)) && (
@@ -400,6 +405,17 @@ export default function CommentsModeration() {
                       >
                         <FaTimes className="text-[10px]" />
                         رد
+                      </button>
+                    )}
+                    {canEdit && (
+                      <button
+                        type="button"
+                        disabled={busyId === c._id}
+                        onClick={() => setEditing(c)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#e8e4df] bg-white px-3 py-2 text-xs font-bold text-gray-600 transition-colors hover:border-[#aa4725]/30 hover:text-[#aa4725] disabled:opacity-50"
+                      >
+                        <FaPen className="text-[10px]" />
+                        ویرایش
                       </button>
                     )}
                     {canDelete && (
@@ -443,6 +459,25 @@ export default function CommentsModeration() {
             </div>
           )}
         </div>
+      )}
+
+      {editing && (
+        <CommentEditModal
+          key={editing._id}
+          comment={editing}
+          onClose={() => { setEditing(null); fetchComments(); }}
+          onSaved={(changes) => {
+            const id = editing._id;
+            setEditing(null);
+            fetchComments(
+              (cur) => cur && {
+                ...cur,
+                comments: (cur.comments ?? []).map((c) => (c._id === id ? { ...c, ...changes } : c)),
+              },
+              { revalidate: true },
+            );
+          }}
+        />
       )}
 
       <CommentImageLightbox

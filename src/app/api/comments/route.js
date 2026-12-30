@@ -28,37 +28,10 @@ import UsedProduct from "base/models/UsedProduct";
 import Order from "base/models/Order";
 import { revalidateContent } from "@/lib/revalidate";
 import { notifyNewComment } from "base/services/notificationService";
+import { COMMENT_MAX_IMAGES, commentTextError, isTrustedImageUrl } from "@/lib/commentInput";
 
 // وضعیت‌های سفارش که اجازه‌ی ثبت نظرِ «خرید تأییدشده» را می‌دهند
 const REVIEWABLE_FULFILLMENT = ["SENT", "DELIVERED"];
-
-const MIN_TEXT = 3;
-const MAX_TEXT = 1000;
-const MAX_IMAGES = 4;
-
-function isTrustedImageUrl(value) {
-  if (typeof value !== "string" || value.length > 2048) return false;
-
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "https:") return false;
-
-    const configuredEndpoints = [
-      process.env.IMAGEKIT_URL_ENDPOINT,
-      process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT,
-    ].filter(Boolean);
-
-    return configuredEndpoints.some((endpoint) => {
-      try {
-        return url.hostname === new URL(endpoint).hostname;
-      } catch {
-        return false;
-      }
-    });
-  } catch {
-    return false;
-  }
-}
 
 // شناسه‌ی نامعتبر باید ۴۰۰ بدهد، نه ۵۰۰. بدون این، هر رشته‌ی دلخواه در بدنه
 // داخل findById به CastError تبدیل می‌شد و به‌عنوان «خطای داخلی سرور» بیرون می‌آمد.
@@ -115,17 +88,9 @@ export async function POST(req) {
     }
 
     const trimmed = typeof text === "string" ? text.trim() : "";
-    if (trimmed.length < MIN_TEXT) {
-      return NextResponse.json(
-        { message: "متن نظر بسیار کوتاه است" },
-        { status: 400 }
-      );
-    }
-    if (trimmed.length > MAX_TEXT) {
-      return NextResponse.json(
-        { message: "متن نظر بیش از حد طولانی است" },
-        { status: 400 }
-      );
+    const textError = commentTextError(trimmed);
+    if (textError) {
+      return NextResponse.json({ message: textError }, { status: 400 });
     }
 
     let ratingValue;
@@ -149,7 +114,7 @@ export async function POST(req) {
         { status: 400 }
       );
     }
-    if (imageUrls.length > MAX_IMAGES) {
+    if (imageUrls.length > COMMENT_MAX_IMAGES) {
       return NextResponse.json(
         { message: "حداکثر ۴ تصویر برای هر نظر مجاز است" },
         { status: 400 }
