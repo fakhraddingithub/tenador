@@ -5,7 +5,7 @@ import {
   IMAGE_CONTENT_POSITIONS, IMAGE_DISPLAY_HEIGHT, IMAGE_SHADE_DEFAULTS, IMAGE_SHADE_DIRECTIONS, MAX_IMAGE_BLOCK_ITEMS, clampImageShade, mirrorFirstImage, normalizeHexColor, normalizeImageHref,
 } from "./articleImageBlock.js";
 import { FAQ_ANSWER_ALIGNS, IMAGE_SLIDER_DELAY, IMAGE_SLIDER_HEIGHT, REVIEW_SLIDER_HEADING } from "./articleBlockTypes.js";
-import { COMPARISON_BANNER_TEXT, MATCH_BANNER_TEXT, PRODUCT_SLIDER_TEXT } from "./homeBannerTexts.js";
+import { COMPARISON_BANNER_TEXT, MATCH_BANNER_TEXT, PRODUCT_SLIDER_TEXT, USED_PRODUCT_SLIDER_TEXT } from "./homeBannerTexts.js";
 import { ICON_LOGO_BACKGROUND, ICON_LOGO_PADDING, ICON_LOGO_RADIUS, ICON_LOGO_SIZE, parseImageSource } from "./entityImages.js";
 
 const string = (value, max) => typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -272,6 +272,14 @@ const validators = {
     subtitle: string(data.subtitle ?? PRODUCT_SLIDER_TEXT.subtitle, 500),
     cta: string(data.cta ?? PRODUCT_SLIDER_TEXT.cta, 120),
     ctaHref: data.ctaHref === undefined ? PRODUCT_SLIDER_TEXT.ctaHref : url(data.ctaHref, errors, `${field}.ctaHref`),
+  }),
+  // usedProducts غایب = خودکار (آخرین آگهی‌های دسته)؛ آرایه = فهرست و ترتیبی که ادمین چیده.
+  usedProductSlider: (data, errors, field) => ({
+    category: id(data.category, errors, `${field}.category`),
+    ...(Array.isArray(data.usedProducts) ? { usedProducts: idList(data.usedProducts, errors, `${field}.usedProducts`) } : {}),
+    title: string(data.title ?? USED_PRODUCT_SLIDER_TEXT.title, 300),
+    subtitle: string(data.subtitle ?? USED_PRODUCT_SLIDER_TEXT.subtitle, 500),
+    cta: string(data.cta ?? USED_PRODUCT_SLIDER_TEXT.cta, 120),
   }),
   // نوارِ برندهای صفحه‌ی اصلی. brands غایب = همه‌ی برندها (برندِ تازه هم خودکار
   // می‌آید)؛ آرایه = همان برندها — یعنی ادمین دست‌کم یکی را برداشته است.

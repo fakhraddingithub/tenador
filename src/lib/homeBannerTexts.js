@@ -25,6 +25,13 @@ export const PRODUCT_SLIDER_TEXT = {
   ctaHref: "/products",
 };
 
+/** بلوکِ «اسلایدر محصولات دست دوم»: همان اسلایدر؛ نشانیِ دکمه از دسته‌ی بلوک می‌آید. */
+export const USED_PRODUCT_SLIDER_TEXT = {
+  title: "محصولات دست دوم",
+  subtitle: "راکت باکیفیت رو با قیمت مناسب بخر",
+  cta: PRODUCT_SLIDER_TEXT.cta,
+};
+
 export const MATCH_BANNER_TEXT = {
   title: "انتخاب بعدی‌تان را",
   highlight: "هوشمندانه پیدا کنید",

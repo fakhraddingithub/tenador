@@ -461,7 +461,9 @@ export function BlockFields({ block, onUpdate, onStyle }) {
     // می‌شوند — فقط وقتی مقدار واقعاً عوض شده، تا انتخابِ دوباره‌ی همان چیزی را نریزد.
     if (field.clears && String(next ?? "") !== String(block.data?.[field.key] ?? "")) {
       // فهرست → [] و انتخابِ تکی → null (null است که validator برای «هیچ» می‌پذیرد).
-      return onUpdate({ [field.key]: next, ...Object.fromEntries(field.clears.map((key) => [key, Array.isArray(block.data?.[key]) ? [] : null])) });
+      // فیلدِ «خودکار» (allByDefault) با غیبتِ کلید خودکار است؛ [] یعنی «هیچ»، نه «همه».
+      const emptied = (key) => (definition.fields.find((item) => item.key === key)?.allByDefault ? undefined : Array.isArray(block.data?.[key]) ? [] : null);
+      return onUpdate({ [field.key]: next, ...Object.fromEntries(field.clears.map((key) => [key, emptied(key)])) });
     }
     return onUpdate(PATCH_KINDS.includes(field.kind) ? next : { [field.key]: next });
   };
@@ -537,7 +539,7 @@ function BlockField({ field, value, onChange, align, onAlign, block, onUpdate })
   if (field.kind === "entity" || field.kind === "entities") {
     const scope = field.scope ? block.data?.[field.scope] : undefined;
     return <ArticleEntityPicker type={field.entityType} value={value} onChange={onChange} multiple={field.kind === "entities"} label={field.label}
-      params={field.scope ? { [field.scope]: scope || "" } : undefined} browse={field.browse} allByDefault={field.allByDefault} disabledHint={field.scope && !scope ? field.scopeHint : undefined} />;
+      params={field.scope ? { [field.scope]: scope || "" } : undefined} browse={field.browse} allByDefault={field.allByDefault} autoLabel={field.autoLabel} sortable={field.sortable} disabledHint={field.scope && !scope ? field.scopeHint : undefined} />;
   }
   if (field.kind === "faq") return <FaqEditor value={value} onChange={onChange} />;
   if (field.kind === "table") return <TableEditor value={value} onChange={onChange} />;

@@ -1,10 +1,10 @@
 import {
   FiAlignRight, FiBox, FiColumns, FiImage, FiLink, FiList,
   FiFeather, FiLayout, FiMail, FiMessageSquare, FiMinus, FiPlay, FiTable,
-  FiAward, FiLayers, FiMessageCircle, FiShuffle, FiTag, FiTarget, FiType, FiZap,
+  FiAward, FiLayers, FiMessageCircle, FiRepeat, FiShuffle, FiTag, FiTarget, FiType, FiZap,
 } from "react-icons/fi";
-import { ARTICLE_BLOCK_TYPES, IMAGE_SLIDER_DELAY, IMAGE_SLIDER_HEIGHT, REVIEW_SLIDER_HEADING } from "@/lib/articleBlockTypes";
-import { COMPARISON_BANNER_TEXT, MATCH_BANNER_TEXT, PRODUCT_SLIDER_TEXT } from "@/lib/homeBannerTexts";
+import { ARTICLE_BLOCK_TYPES, IMAGE_SLIDER_DELAY, IMAGE_SLIDER_HEIGHT, REVIEW_SLIDER_HEADING, USED_SLIDER_COUNT } from "@/lib/articleBlockTypes";
+import { COMPARISON_BANNER_TEXT, MATCH_BANNER_TEXT, PRODUCT_SLIDER_TEXT, USED_PRODUCT_SLIDER_TEXT } from "@/lib/homeBannerTexts";
 import { ICON_LOGO_BACKGROUND, ICON_LOGO_PADDING, ICON_LOGO_RADIUS, ICON_LOGO_SIZE } from "@/lib/entityImages";
 
 const text = (key, label, kind = "text", extra = {}) => ({ key, label, kind, ...extra });
@@ -146,13 +146,28 @@ export const ARTICLE_BLOCKS = {
     ],
     styleKeys: SPACING_ONLY,
   },
+  // همان اسلایدر، فقط با آگهی‌های دست‌دومِ یک دسته. تا ادمین فهرست را دست نزده (کلید
+  // غایب) آخرین آگهی‌ها خودکار می‌آیند؛ حذف، افزودن یا جابه‌جایی فهرست را صریح می‌کند.
+  // دکمه به صفحه‌ی دست‌دومِ همان دسته می‌رود، پس نشانی‌اش فیلد ندارد.
+  usedProductSlider: {
+    label: "اسلایدر محصولات دست دوم", group: "فروشگاه", icon: FiRepeat,
+    defaults: { category: null, ...USED_PRODUCT_SLIDER_TEXT },
+    fields: [
+      { ...entity("category", "دسته‌بندی — فقط دسته‌هایی که محصول دست‌دومِ موجود دارند", "usedCategory", false), clears: ["usedProducts"], browse: true },
+      { ...entity("usedProducts", "محصولات", "categoryUsedProduct"), scope: "category", scopeHint: "ابتدا دسته‌بندی را انتخاب کنید", browse: true, allByDefault: true, autoLabel: `${USED_SLIDER_COUNT.toLocaleString("fa-IR")} محصول آخر دسته` },
+      text("title", "عنوان (واژه‌ی اول نارنجی)", "text", { row: "title" }),
+      text("subtitle", "زیرعنوان", "text", { row: "title" }),
+      text("cta", "متنِ دکمه (به صفحه‌ی دست‌دومِ همین دسته می‌رود)"),
+    ],
+    styleKeys: SPACING_ONLY,
+  },
   // نوارِ برندهای صفحه‌ی اصلی (BrandsTicker)، لبه‌به‌لبه. بلوکِ تازه همه‌ی برندها را
   // دارد (brands غایب)؛ برداشتنِ یکی فهرست را صریح می‌کند و برندِ برداشته با جستجو
-  // برمی‌گردد. تنظیمِ دیگری ندارد.
+  // برمی‌گردد. ترتیب همان ترتیبِ برندهای سایت است (sortable: false). تنظیمِ دیگری ندارد.
   brandBar: {
     label: "نوار برندها", group: "فروشگاه", icon: FiTag,
     defaults: {},
-    fields: [{ ...entity("brands", "برندها — همه به‌طورِ پیش‌فرض؛ هر کدام را بردارید، با جستجو برمی‌گردد", "tickerBrand"), allByDefault: true, browse: true }],
+    fields: [{ ...entity("brands", "برندها — همه به‌طورِ پیش‌فرض؛ هر کدام را بردارید، با جستجو برمی‌گردد", "tickerBrand"), allByDefault: true, browse: true, sortable: false }],
     styleKeys: SPACING_ONLY,
   },
   // همان اسلایدرِ سری‌های صفحه‌ی ورزش (SeriesSlider)، با سری‌هایی که ادمین برمی‌گزیند.

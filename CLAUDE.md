@@ -1716,6 +1716,34 @@ imports injected by hand — a new import there must be added to that list.
 npm run test:review-slider
 ```
 
+### The «اسلایدر محصولات دست دوم» block, and drag-and-drop order in every slider block
+
+`usedProductSlider` renders through the same branch and the same `BestSellers` as «اسلایدر محصولات». The admin picks one
+category (`{ category, usedProducts?, title, subtitle, cta }`, default texts in `USED_PRODUCT_SLIDER_TEXT`) and the rest follows.
+
+| `usedProducts` | meaning |
+|---|---|
+| absent | automatic: the category's latest `USED_SLIDER_COUNT` (8) purchasable listings, live |
+| an array | the admin's own list and order (any add, remove or move stores it); sold listings drop out |
+| `[]` | deliberately empty: the block renders nothing |
+
+- Changing the category, or «برگشت به خودکار», goes back to absent. `clears` therefore sets an `allByDefault` field to
+  `undefined`, never `[]`.
+- Everything is read by `services/usedListings.service.js` (`getUsedSliderBlock`, and the pickers `getUsedCategoryOptions`,
+  `searchCategoryUsedListings`; entity types `usedCategory`, `categoryUsedProduct`). Only categories with a purchasable listing
+  are offered. The button has no address field: it always opens that category's `/second-hand/[sport]/[category]`.
+- Admin writes to second-hand products purge the `used-products` tag, which cached articles and block entities carry. An order
+  purges nothing, so a sold listing leaves a cached article within its 300s.
+
+**Order.** Every multi-entity field in `ArticleEntityPicker` is a sortable grid of cards (mouse anywhere on the card, the grip
+for touch and keyboard), and the saved id order is the slider's order. `sortable: false` opts out: only the brand ticker does,
+because it renders in the site's own brand order. In «اسلایدر محصولات» new and second-hand items are two lists, each with its
+own order, and out-of-stock products stay last whatever the order is.
+
+```bash
+npm run test:used-product-slider
+```
+
 ### The two homepage banners as blocks, and a full-width preview
 
 **«بنر ابزار مقایسه» / «بنر انتخاب هوشمند» are the homepage's own `ComparisonBanner` and

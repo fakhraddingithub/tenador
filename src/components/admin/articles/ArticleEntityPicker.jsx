@@ -2,8 +2,31 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
-import { FiSearch, FiX } from "react-icons/fi";
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
+import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { FiMenu, FiRotateCcw, FiSearch, FiX } from "react-icons/fi";
 import { FloatingPanel } from "./blockUi";
+
+const chipStyle = { borderColor: "var(--admin-border)", background: "var(--color-primary-soft)", color: "var(--color-primary)", borderRadius: "var(--admin-radius)" };
+
+/**
+ * کارتِ قابلِ کشیدن. همه هم‌اندازه‌اند تا جای هر کارت هنگامِ کشیدن دقیق باشد. با ماوس
+ * کلِ کارت کشیده می‌شود؛ در لمس فقط دستگیره (be-grip → touch-action: none)، تا اسکرولِ
+ * صفحه روی کارت‌ها کار کند. کیبورد هم فقط از دستگیره (activator).
+ */
+function SortableChip({ item, index, onRemove }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: String(item._id) });
+  return (
+    <li ref={setNodeRef} {...listeners} className="relative flex min-w-0 cursor-grab select-none items-center gap-1.5 border py-1.5 pl-2 pr-1 text-xs font-bold" style={{ ...chipStyle, transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? .6 : 1, zIndex: isDragging ? 1 : undefined }} title={item.label}>
+      <button type="button" ref={setActivatorNodeRef} {...attributes} className="be-grip shrink-0" aria-label={`جابه‌جایی ${item.label}`}><FiMenu aria-hidden="true" /></button>
+      <span className="shrink-0 tabular-nums opacity-70">{(index + 1).toLocaleString("fa-IR")}</span>
+      {item.image ? <Image src={item.image} alt="" width={36} height={36} draggable={false} className="h-9 w-9 shrink-0 rounded bg-white object-contain" /> : null}
+      <span className="min-w-0 grow truncate">{item.label}</span>
+      <button type="button" onClick={() => onRemove(item._id)} className="shrink-0 p-1" aria-label={`حذف ${item.label}`}><FiX aria-hidden="true" /></button>
+    </li>
+  );
+}
 
 /**
  * انتخابِ محصول/برند/مقاله/… برای بلوک‌ها.
@@ -14,11 +37,15 @@ import { FloatingPanel } from "./blockUi";
  * allByDefault: مقدارِ غایب یعنی «همه» (نوارِ برندها) — کلِ فهرست به‌شکلِ چیپ نشان
  *   داده می‌شود؛ برداشتنِ یکی فهرستِ صریحِ بقیه را ذخیره می‌کند و جستجو فقط
  *   برداشته‌ها را برای برگرداندن پیشنهاد می‌دهد.
+ * autoLabel: نامِ همان فهرستِ خودکار («۸ محصول آخر دسته»). حالت را می‌گوید و پس از
+ *   تغییرِ دستی، دکمه‌ی برگشت به خودکار می‌گذارد.
+ * sortable: کارت‌های یک فهرست با کشیدن جابه‌جا می‌شوند؛ false برای فهرستی که ترتیبش
+ *   از داده‌ی بلوک نمی‌آید.
  *
  * نتایج در FloatingPanel باز می‌شوند — بیرون از هر ظرفِ overflow‌دار (مودالِ
  * پیش‌نمایش، کارتِ بلوک)، پس هیچ‌جا زیرِ محتوا نمی‌روند یا بریده نمی‌شوند.
  */
-export default function ArticleEntityPicker({ type, value, onChange, multiple = true, placeholder = "جستجو...", label, params, browse = false, disabledHint, allByDefault = false }) {
+export default function ArticleEntityPicker({ type, value, onChange, multiple = true, placeholder = "جستجو...", label, params, browse = false, disabledHint, allByDefault = false, autoLabel, sortable = true }) {
   const resultsId = useId();
   const allMode = allByDefault && multiple && !Array.isArray(value);
   const [allItems, setAllItems] = useState(null);
@@ -37,13 +64,16 @@ export default function ArticleEntityPicker({ type, value, onChange, multiple = 
   // «همه»: فهرستِ کامل یک‌بار خوانده می‌شود و همان چیپ‌هاست.
   useEffect(() => {
     if (!allMode) return undefined;
+    // دامنه عوض شد (دسته‌ی دیگر): فهرستِ قبلی تا رسیدنِ پاسخ نباید بماند.
+    Promise.resolve().then(() => setAllItems(null));
+    if (disabled) return undefined;
     const controller = new AbortController();
-    fetch(`/api/admin/article-cms/entities?type=${type}&all=1`, { signal: controller.signal })
+    fetch(`/api/admin/article-cms/entities?type=${type}&all=1${extra}`, { signal: controller.signal })
       .then((res) => res.json())
       .then((data) => setAllItems(data.items || []))
       .catch((error) => { if (error.name !== "AbortError") setAllItems([]); });
     return () => controller.abort();
-  }, [allMode, type]);
+  }, [allMode, type, extra, disabled]);
 
   useEffect(() => {
     if (allMode) { Promise.resolve().then(() => setSelected(allItems || [])); return; }
@@ -97,6 +127,7 @@ export default function ArticleEntityPicker({ type, value, onChange, multiple = 
   };
 
   const add = (item) => {
+    if (allMode && !allItems) return; // فهرستِ خودکار هنوز نرسیده؛ افزودن آن را با یک مورد جایگزین می‌کرد
     const id = String(item._id);
     if (multiple) onChange([...new Set([...ids.map(String), id])]);
     else onChange(id);
@@ -105,6 +136,14 @@ export default function ArticleEntityPicker({ type, value, onChange, multiple = 
     if (!browse || !multiple) setResults([]);
   };
   const remove = (id) => multiple ? onChange(ids.filter((item) => String(item) !== String(id))) : onChange(null);
+
+  // روی خودِ ids جابه‌جا می‌شود، نه چیپ‌ها: شناسه‌ای که دیگر پیدا نمی‌شود هم سرِ جایش می‌ماند.
+  const reorder = ({ active, over }) => {
+    if (!over || active.id === over.id) return;
+    const list = ids.map(String);
+    onChange(arrayMove(list, list.indexOf(active.id), list.indexOf(over.id)));
+  };
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
 
   // چیپ‌ها به ترتیبِ ذخیره‌شده (همان ترتیبی که اسلایدرها رندر می‌کنند)، نه ترتیبِ
   // پاسخِ دیتابیس — وگرنه فهرست ترتیبِ دیگری از خروجیِ واقعی نشان می‌داد.
@@ -116,10 +155,24 @@ export default function ArticleEntityPicker({ type, value, onChange, multiple = 
 
   return (
     <div className="space-y-2">
-      {chips.length > 0 ? (
+      {autoLabel && !disabled ? (
+        <p className="flex flex-wrap items-center gap-2 text-[11px] text-gray-500">
+          {allMode ? `خودکار: ${autoLabel}. با حذف، افزودن یا جابه‌جایی، فهرست ثابت می‌شود.` : "فهرستِ دستی"}
+          {allMode ? null : <button type="button" onClick={() => onChange(undefined)} className="inline-flex items-center gap-1 font-bold text-[var(--color-primary)]"><FiRotateCcw aria-hidden="true" />برگشت به خودکار ({autoLabel})</button>}
+        </p>
+      ) : null}
+      {chips.length > 1 && multiple && sortable ? (
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={reorder}>
+          <SortableContext items={chips.map((item) => String(item._id))} strategy={rectSortingStrategy}>
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-2">
+              {chips.map((item, index) => <SortableChip key={item._id} item={item} index={index} onRemove={remove} />)}
+            </ul>
+          </SortableContext>
+        </DndContext>
+      ) : chips.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {chips.map((item) => (
-            <span key={item._id} className="inline-flex items-center gap-2 px-2 py-1.5 border text-xs font-bold" style={{ borderColor: "var(--admin-border)", background: "var(--color-primary-soft)", color: "var(--color-primary)", borderRadius: "var(--admin-radius)" }}>
+            <span key={item._id} className="inline-flex items-center gap-2 px-2 py-1.5 border text-xs font-bold" style={chipStyle}>
               {item.image ? <Image src={item.image} alt="" width={24} height={24} className="h-6 w-6 rounded object-cover" /> : null}
               <span className="max-w-48 truncate">{item.label}</span>
               <button type="button" onClick={() => remove(item._id)} aria-label={`حذف ${item.label}`}><FiX /></button>

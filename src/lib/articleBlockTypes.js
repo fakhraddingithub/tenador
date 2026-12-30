@@ -15,6 +15,7 @@ export const ARTICLE_BLOCK_TYPES = [
   "faq",
   "productCard",
   "productSlider",
+  "usedProductSlider",
   "sportSeriesSlider",
   "reviewSlider",
   "brandBar",
@@ -35,7 +36,7 @@ export const ARTICLE_BLOCK_TYPE_SET = new Set(ARTICLE_BLOCK_TYPES);
  * *همه‌ی* فرزندانش از این‌ها باشند (مثلاً دو بنرِ کنارِ هم) خودش هم لبه‌به‌لبه است.
  * داخلِ خانه‌ی ادغام یا روی تصویر، هر کدام در همان خانه می‌ماند.
  */
-export const FULL_BLEED_BLOCK_TYPES = new Set(["productSlider", "sportSeriesSlider", "reviewSlider", "brandBar", "comparisonBanner", "matchBanner"]);
+export const FULL_BLEED_BLOCK_TYPES = new Set(["productSlider", "usedProductSlider", "sportSeriesSlider", "reviewSlider", "brandBar", "comparisonBanner", "matchBanner"]);
 
 
 // ——— بلوکِ ادغام‌شده ——————————————————————————————————————————————————
@@ -49,6 +50,10 @@ export const MERGED_BLOCK_TYPE = "merged";
 // بلوک‌هایی که پیش از افزوده‌شدنِ عنوان ذخیره شده‌اند (کلیدها را ندارند).
 export const REVIEW_SLIDER_HEADING = { highlight: "تجربه‌ی خرید", title: "واقعی", subtitle: "نظر خریداران تنادور" };
 export const MAX_MERGED_CHILDREN = 12;
+
+// «اسلایدر محصولات دست دوم» تا وقتی ادمین فهرست را تغییر نداده، همین تعداد آگهیِ آخرِ
+// دسته را نشان می‌دهد (usedListings.service).
+export const USED_SLIDER_COUNT = 8;
 
 export const isMergedBlock = (block) => block?.type === MERGED_BLOCK_TYPE;
 export const mergedChildren = (block) => (isMergedBlock(block) && Array.isArray(block.data?.blocks) ? block.data.blocks : []);

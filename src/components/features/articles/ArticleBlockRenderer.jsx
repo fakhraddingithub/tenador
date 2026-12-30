@@ -27,6 +27,9 @@ import { ICON_LOGO_PADDING, ICON_LOGO_RADIUS, iconLogoBox } from "@/lib/entityIm
 import { FULL_BLEED_BLOCK_TYPES, IMAGE_SLIDER_DELAY, IMAGE_SLIDER_HEIGHT, REVIEW_SLIDER_HEADING, blockChildren, blockHoldsBlocks, flattenArticleBlocks, imageOverlayChildren, imageSliderChildren, isMergedBlock, mergedChildren, sanitizeMergedGrid } from "@/lib/articleBlockTypes";
 
 const ordered = (values, map) => (Array.isArray(values) ? values : values ? [values] : []).map((id) => map?.[String(id)]).filter(Boolean);
+// فهرستی که سرور برای یک بلوک حل کرده، به ترتیبِ فعلیِ داده‌ی بلوک — تا جابه‌جاییِ
+// ذخیره‌نشده در پیش‌نمایش بی‌درنگ دیده شود. مقدارِ غایب یعنی همان ترتیبِ سرور.
+const inOrder = (values, list = []) => (Array.isArray(values) ? ordered(values, Object.fromEntries(list.map((item) => [String(item._id), item]))) : list);
 // فاصله‌ی پیش‌فرض صفر است: دو بلوکِ پشتِ‌سرِ‌هم که فاصله‌ای برایشان تنظیم نشده،
 // چسبیده رندر می‌شوند (همان چیزی که در ویرایشگر دیده می‌شود). محتوای قدیمی با
 // scripts/pinBlockSpacing.mjs فاصله‌ی قبلی‌اش را صریح گرفته است، پس جابه‌جا نمی‌شود.
@@ -581,12 +584,14 @@ export default function ArticleBlockRenderer({ blocks = [], entities, preview = 
         {products.length ? <PublicProductGrid products={products} rate={rate} fill={inMerged} /> : <PublicUsedProductGrid products={used} fill={inMerged} />}
       </section>;
     }
-    if (block.type === "productSlider") {
+    if (block.type === "productSlider" || block.type === "usedProductSlider") {
       // همان اسلایدرِ «پرفروش‌ترین‌ها»ی صفحه‌ی اصلی (BestSellers)، لبه‌به‌لبه. عنوان
       // یک متن است و واژه‌ی اولش نارنجی، مثلِ صفحه‌ی اصلی. کلیدِ غایب (اسلایدرِ قدیمی)
       // پیش‌فرضِ خودِ کامپوننت را می‌گیرد.
-      const products = ordered(data.products, maps.products);
-      const usedProducts = ordered(data.usedProducts, maps.usedProducts);
+      // «اسلایدر محصولات دست دوم» همین است، با آگهی‌ها و نشانیِ دکمه‌ی دسته‌ی خودش.
+      const secondHand = block.type === "usedProductSlider" ? entities?.usedSliders?.[String(block.id)] || {} : null;
+      const products = secondHand ? [] : ordered(data.products, maps.products);
+      const usedProducts = secondHand ? inOrder(data.usedProducts, secondHand.products) : ordered(data.usedProducts, maps.usedProducts);
       if (!products.length && !usedProducts.length) return null;
       const title = typeof data.title === "string" ? data.title.trim() : undefined;
       const slider = <BestSellers
@@ -597,7 +602,7 @@ export default function ArticleBlockRenderer({ blocks = [], entities, preview = 
         highlight={title === undefined ? undefined : title.split(/\s+/)[0]}
         subtitle={data.subtitle}
         ctaLabel={data.cta}
-        ctaHref={siteHref(data.ctaHref)}
+        ctaHref={secondHand ? secondHand.href : siteHref(data.ctaHref)}
         isolated
         fitContainer={inMerged}
       />;
@@ -618,9 +623,10 @@ export default function ArticleBlockRenderer({ blocks = [], entities, preview = 
       // می‌آید و کارت‌ها به /ورزش/برند/سری می‌روند. داخلِ خانه‌ی ادغام، تعدادِ کارت
       // از عرضِ همان خانه حساب می‌شود (fitContainer)، نه از پنجره.
       const resolved = entities?.sportSeries?.[String(block.id)];
-      if (!resolved?.series?.length) return null;
+      const series = inOrder(data.series, resolved?.series);
+      if (!series.length) return null;
       const slider = <SeriesSlider
-        series={resolved.series}
+        series={series}
         sportSlug={resolved.sport.slug}
         sportTitle={resolved.sport.title}
         heading={{ highlight: data.highlight || "", title: data.title || "", subtitle: data.subtitle || "" }}

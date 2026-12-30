@@ -7,6 +7,7 @@ import Product from "base/models/Product";
 import Variant from "base/models/Variant";
 import { validateHealthScores, calcOverallScore } from "@/lib/healthcard";
 import { broadcastPush } from "@/lib/push";
+import { revalidateContent } from "@/lib/revalidate";
 
 import requireAdminPermission from "@/lib/requireAdminPermission";
 
@@ -134,6 +135,7 @@ export async function POST(req) {
     });
 
     try { revalidatePath("/second-hand", "layout"); } catch {}
+    revalidateContent(["used-products"]); // اسلایدرهای دست‌دومِ داخلِ مقاله‌ها
 
     // ─── ارسال Web Push به همهٔ مشترکین (فقط برای محصولاتِ available) ───
     // fire-and-forget: با after() بعد از ارسالِ پاسخ اجرا می‌شود تا save ادمین را بلاک نکند،

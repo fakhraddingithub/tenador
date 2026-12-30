@@ -9,6 +9,7 @@
 import "base/models/registerModels";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { revalidateContent } from "@/lib/revalidate";
 import connectToDB from "base/configs/db";
 import UsedProduct from "base/models/UsedProduct";
 import Product from "base/models/Product";
@@ -124,6 +125,7 @@ export async function PUT(req, { params }) {
       revalidatePath("/second-hand", "layout");
       if (usedProduct.slug) revalidatePath(`/second-hand/${usedProduct.slug}`);
     } catch {}
+    revalidateContent(["used-products"]); // اسلایدرهای دست‌دومِ داخلِ مقاله‌ها
 
     return NextResponse.json({ item: updated });
   } catch (err) {
@@ -150,6 +152,7 @@ export async function DELETE(req, { params }) {
       );
 
     await UsedProduct.findByIdAndDelete(id);
+    revalidateContent(["used-products"]);
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error(err);

@@ -15,6 +15,8 @@ import { rankProducts, withProductSearch } from "@/lib/productSearch";
 import { getSportSeriesOptions } from "base/services/series.service";
 import { getReviewCardsByIds, searchReviewCards } from "base/services/comment.service";
 import { getTickerBrands } from "base/services/brandTicker.service";
+import { getUsedCategoryOptions, searchCategoryUsedListings } from "base/services/usedListings.service";
+import { USED_SLIDER_COUNT } from "@/lib/articleBlockTypes";
 import { ENTITY_IMAGE_SOURCES, ENTITY_IMAGE_TYPES, entityImageOptions, parseImageSource } from "@/lib/entityImages";
 
 export const runtime = "nodejs";
@@ -109,6 +111,23 @@ export async function GET(req) {
       const docs = await UsedProduct.find(idFilter || withSearch({}, q, ["name"])).select("name images status").limit(CANDIDATE_LIMIT).lean();
       items = rank(docs, (d) => rankBySearch(q, d, (x) => [[x.name, 1]]).slice(0, RESULT_LIMIT))
         .map((x) => ({ _id: x._id, label: x.name, sub: x.status || "", image: x.images?.[0] || null }));
+    } else if (type === "usedCategory") {
+      // بلوکِ «اسلایدر محصولات دست دوم»: فقط دسته‌هایی که آگهیِ قابلِ خرید دارند.
+      // resolve با ids برچسبِ چیپ است و دسته‌ی خالی‌شده هم نامش را نشان می‌دهد.
+      const docs = idFilter ? await findSources("category", idFilter, ids.length)
+        : rankBySearch(q, (await getUsedCategoryOptions()).filter((d) => matchesSearch(q, sourceLabel("category", d))), (d) => [[d.title, 2], [d.name, 1]]);
+      items = docs.map((x) => ({ _id: x._id, label: sourceLabel("category", x), sub: x.count ? `${x.count.toLocaleString("fa-IR")} محصول دست‌دوم` : "", image: x.image || x.icon || null }));
+    } else if (type === "categoryUsedProduct") {
+      // all=1 همان فهرستِ خودکارِ بلوک است (آخرین آگهی‌ها)؛ q میانِ آگهی‌های همان دسته.
+      const docs = idFilter
+        ? await UsedProduct.find(idFilter).select("name images status order createdAt baseProduct").populate("baseProduct", "mainImage").lean()
+        : await searchCategoryUsedListings(params.get("category"), { q, limit: params.get("all") === "1" ? USED_SLIDER_COUNT : 50 });
+      items = docs.map((x) => ({
+        _id: x._id,
+        label: x.status === "available" && !x.order ? x.name : `${x.name} (ناموجود)`,
+        sub: x.createdAt ? new Date(x.createdAt).toLocaleDateString("fa-IR") : "",
+        image: x.images?.[0] || x.baseProduct?.mainImage || null,
+      }));
     } else {
       return NextResponse.json({ error: "Invalid entity type" }, { status: 400 });
     }

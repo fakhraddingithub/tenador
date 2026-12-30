@@ -31,6 +31,7 @@
     "test:block-layout": "node --test tests/blockLayoutBox.test.mjs tests/articleBlockLayout.test.mjs tests/richTextLineHeight.test.mjs tests/blockAuthoring.test.mjs tests/richTextBlocks.test.mjs",
     "test:sport-series-slider": "node --test --test-timeout=180000 tests/sportSeriesSlider.test.mjs",
     "test:article-used-price": "node --test --test-timeout=180000 tests/articleUsedProductPrice.test.mjs",
+    "test:used-product-slider": "node --test --test-timeout=180000 tests/usedProductSlider.test.mjs",
     "test:review-slider": "node --test --test-timeout=180000 tests/reviewSlider.test.mjs",
     "test:home-banners": "node --test --test-timeout=180000 tests/homeBanners.test.mjs",
     "test:block-consolidation": "node --test --test-timeout=180000 tests/blockConsolidation.test.mjs",

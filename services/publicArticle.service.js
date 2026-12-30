@@ -20,6 +20,7 @@ import { getTickerBrands } from "base/services/brandTicker.service";
 import { hasLegacyBlocks, upgradeLegacyBlocks } from "@/lib/legacyArticleBlocks";
 import { CARD_BRAND_FIELDS, CARD_CATEGORY_FIELDS } from "@/lib/publicProductFields";
 import { getSportSeriesBlock } from "base/services/series.service";
+import { getUsedSliderBlock } from "base/services/usedListings.service";
 import { isReservedArticleRoot, publicArticleFilter } from "base/utils/articleRoutes";
 
 
@@ -65,8 +66,11 @@ export async function resolveArticleEntities(article) {
   // محصول دارند — به ترتیبِ انتخابِ ادمین.
   const sportSeriesBlocks = allBlocks.filter((block) => block.type === "sportSeriesSlider");
 
+  // «اسلایدر محصولات دست دوم»: آگهی‌های قابلِ خریدِ دسته‌ی هر بلوک و نشانیِ صفحه‌اش.
+  const usedSliderBlocks = allBlocks.filter((block) => block.type === "usedProductSlider");
+
   const [rate, products, articles, usedProducts, sportSeries, reviews, tickerBrands] = await Promise.all([
-    refs.products.length || refs.usedProducts.length ? getCachedRate() : Promise.resolve(1),
+    refs.products.length || refs.usedProducts.length || usedSliderBlocks.length ? getCachedRate() : Promise.resolve(1),
     refs.products.length ? Product.find({ _id: { $in: refs.products }, isActive: true }).populate("brand", CARD_BRAND_FIELDS).populate("category", CARD_CATEGORY_FIELDS).populate("variants").lean() : [],
     refs.articles.length ? Article.find({ _id: { $in: refs.articles }, ...publicArticleFilter() }).select("title slug excerpt cover category publishedAt readingTime").populate("category", "name slug status").lean() : [],
     refs.usedProducts.length ? UsedProduct.find({ _id: { $in: refs.usedProducts }, status: { $ne: "sold" } }).populate({ path: "baseProduct", select: "mainImage brand", populate: { path: "brand", select: "title icon" } }).lean() : [],
@@ -75,6 +79,7 @@ export async function resolveArticleEntities(article) {
     needsTickerBrands ? getTickerBrands() : [],
   ]);
 
+  const usedSliders = await Promise.all(usedSliderBlocks.map(async (block) => [String(block.id), await getUsedSliderBlock(block.data, rate)]));
   const pricedProducts = products.length ? await attachListingPrices(products, rate) : [];
 
   const maps = {};
@@ -84,7 +89,7 @@ export async function resolveArticleEntities(article) {
     maps[key] = Object.fromEntries(list.map((item) => [String(item._id), item]));
   }
   maps.reviews = Object.fromEntries(reviews.map((review) => [review.id, review]));
-  return serialise({ rate, maps, tickerBrands, sportSeries: Object.fromEntries(sportSeries.filter(([, value]) => value)) });
+  return serialise({ rate, maps, tickerBrands, sportSeries: Object.fromEntries(sportSeries.filter(([, value]) => value)), usedSliders: Object.fromEntries(usedSliders.filter(([, value]) => value)) });
 }
 
 async function getCategoryInternal(slug) {
@@ -133,7 +138,7 @@ async function getArticleInternal(categorySlug, articleSlug) {
 }
 
 const getCachedPublicArticleCategory = unstable_cache(getCategoryInternal, ["public-article-category"], { revalidate: 300, tags: ["articles"] });
-const getCachedPublicArticle = unstable_cache(getArticleInternal, ["public-article"], { revalidate: 300, tags: ["articles", "products", "categories", "brands", "sports", "series", "comments"] });
+const getCachedPublicArticle = unstable_cache(getArticleInternal, ["public-article"], { revalidate: 300, tags: ["articles", "products", "used-products", "categories", "brands", "sports", "series", "comments"] });
 
 // Blocks a public page renders outside an article (brochures, the root brand mini article).
 // Same lifetime and tags as an article, which embeds the same entities. Admin previews keep
@@ -141,7 +146,7 @@ const getCachedPublicArticle = unstable_cache(getArticleInternal, ["public-artic
 export const getCachedBlockEntities = unstable_cache(
   (blocks) => resolveArticleEntities({ blocks }),
   ["block-entities-v1"],
-  { revalidate: 300, tags: ["articles", "products", "categories", "brands", "sports", "series", "comments"] },
+  { revalidate: 300, tags: ["articles", "products", "used-products", "categories", "brands", "sports", "series", "comments"] },
 );
 
 // Only cache known content. Caching null for arbitrary catch-all URLs lets bots
